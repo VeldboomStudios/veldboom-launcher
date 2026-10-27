@@ -3,6 +3,12 @@
   "githubClientId": "Ov23li6jruARbX2fJaNC",
   "news": [
     {
+      "title": "FILA(pparte)MENT 0.1.0 — the Bijlmer twin, now with a race",
+      "body": "New in the launcher: FILA(pparte)MENT, the digital twin of Geldershoofd and Gravestein, two 1972 honeycomb flats in the Bijlmermeer. In free explore you work the twin yourself: layers on and off, every storey apart, a floor isolated or the building cut open, a walk in through entrance C and a lift ride to the top floor, the sun at any moment of the day. The Gliphoeve Grand Prix turns the streets around both flats into a 799 m circuit: the VS Lens against AI drivers on a racing line, keyboard or controller.",
+      "image": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/main/assets/filappartement-hero.jpg",
+      "url": "https://github.com/VeldboomStudios/filappartement-releases/releases/tag/v0.1.0"
+    },
+    {
       "title": "GODSpeed 0.4.0 — Year Zero: the harbour, the town plan and the first farms",
       "body": "A new game now starts at the helm of a car ferry: run her up on the beach, lower the ramp and drive the excavator ashore. Clear the landing beach with the machines (stakes and a progress card show what is left), then place the harbour, where a supply ferry docks with what you order. At the harbour's map table you paint zones that crews build, draw streets, rank water sources and draw farm sections from six systems, aeroponic towers to food forest, terraced on steep ground. The island eats every day, and newcomers come when there is food to spare. New Game and Continue now go to a loading screen, and the on-screen prompts that were invisible in released builds since 0.3.0 show again.",
       "image": "",
@@ -66,6 +72,14 @@
         "-vslens",
         "-CustomConfig=Configurator"
       ]
+    },
+    {
+      "id": "filappartement",
+      "title": "FILA(pparte)MENT",
+      "description": "Geldershoofd and Gravestein, two honeycomb flats from 1972 in the Bijlmermeer, Amsterdam Zuidoost, as a digital twin rebuilt from open data. Explore freely: switch layers, take the buildings apart floor by floor, cut into the homes, walk in, ride the lifts and move the sun through the day. Then race the Gliphoeve Grand Prix, a 799 m street circuit around both flats, in the VS Lens against AI drivers. Dutch interface.",
+      "image": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/main/assets/filappartement-hero.jpg",
+      "repo": "VeldboomStudios/filappartement-releases",
+      "exe": "Filappartement.exe"
     }
   ],
   "files": [
