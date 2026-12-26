@@ -265,6 +265,7 @@ function slim(data) {
   return {
     tag_name: data.tag_name,
     body: data.body,
+    published_at: data.published_at,
     assets: (data.assets || []).map(({ id, name, size, digest, download_count }) => ({
       id,
       name,
