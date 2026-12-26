@@ -8,7 +8,7 @@
       "project": "bijlmer-twin",
       "title": "Bijlmer Grand Prix 0.1.0 — three circuits through the Bijlmer",
       "body": "New in the launcher: Bijlmer Grand Prix. Race the VS Lens against five AI drivers on three circuits in Amsterdam Zuidoost, rebuilt from the digital twin: around Geldershoofd and Gravestein, over the paths of the Nelson Mandela park along the water, and under the metro past Kraaiennest station. Tyre walls, barriers and kerbs line every lap, and your best laps are kept per track. Keyboard or controller, Dutch or English. The game picks graphics settings for your computer at the first start.",
-      "image": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/main/assets/bijlmer-grand-prix-hero.jpg",
+      "image": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/launcher-redesign/assets/bijlmer-grand-prix-hero.jpg",
       "url": "https://github.com/VeldboomStudios/bijlmer-grand-prix-releases/releases/tag/v0.1.0"
     },
     {
@@ -17,7 +17,7 @@
       "project": "bijlmer-twin",
       "title": "FILA(pparte)MENT 0.1.0 — the Bijlmer twin, now with a race",
       "body": "New in the launcher: FILA(pparte)MENT, the digital twin of Geldershoofd and Gravestein, two 1972 honeycomb flats in the Bijlmermeer. In free explore you work the twin yourself: layers on and off, every storey apart, a floor isolated or the building cut open, a walk in through entrance C and a lift ride to the top floor, the sun at any moment of the day. The Gliphoeve Grand Prix turns the streets around both flats into a 799 m circuit: the VS Lens against AI drivers on a racing line, keyboard or controller.",
-      "image": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/main/assets/filappartement-hero.jpg",
+      "image": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/launcher-redesign/assets/filappartement-hero.jpg",
       "url": "https://github.com/VeldboomStudios/filappartement-releases/releases/tag/v0.1.0"
     },
     {
@@ -44,7 +44,7 @@
       "project": "vs-lens",
       "title": "VS Lens Configurator 1.1.0 — runs on the laptop",
       "body": "The showroom now fits the machine it opens on. Snapdragon X laptops get a tuned floor on first launch (Low, half resolution, no Lumen, 30 fps); desktops keep the benchmark's own levels and the F1 cycle. The factory hall is lit by Lumen bounce, so at Low it used to go black — an overhead softbox on the rig now switches on whenever Lumen is off. Also fixed: an unbenchmarked GPU score was read as a weak GPU. Indicative pricing — not final.",
-      "image": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/main/assets/vslens-hero.jpg",
+      "image": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/launcher-redesign/assets/vslens-hero.jpg",
       "url": "https://github.com/VeldboomStudios/vslens-configurator/releases/tag/v1.1.0"
     },
     {
@@ -89,7 +89,7 @@
       "id": "vs-lens",
       "title": "VS Lens",
       "summary": "A compact electric city car, designed, engineered and built in our own workshop in Amsterdam.",
-      "image": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/main/assets/vslens-prototype.jpg",
+      "image": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/launcher-redesign/assets/vslens-prototype.jpg",
       "stage": "Driving prototype",
       "now": "Body panels, lighting and interior are in development, with 3D-printed tooling and scale models guiding every step toward the finished car.",
       "milestones": [
@@ -156,7 +156,7 @@
       "id": "godspeed",
       "title": "GODSpeed",
       "summary": "Race, build and grow on the solarpunk island of Eline.",
-      "image": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/main/assets/godspeed-terrace.jpg",
+      "image": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/launcher-redesign/assets/godspeed-terrace.jpg",
       "stage": "In development",
       "now": "Version 0.4.0 opens Year Zero: you land by ferry, place the harbour, draw the town plan and start the first farms.",
       "milestones": [],
@@ -171,7 +171,7 @@
       "id": "bijlmer-twin",
       "title": "Bijlmer digital twin",
       "summary": "Our own part of Amsterdam Zuidoost, rebuilt from open data: 3,375 buildings, with real sunlight and metros on the public timetable.",
-      "image": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/main/assets/filappartement-hero.jpg",
+      "image": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/launcher-redesign/assets/filappartement-hero.jpg",
       "stage": "Growing",
       "now": "Two titles you can play come from the twin: FILA(pparte)MENT and Bijlmer Grand Prix.",
       "milestones": [],
@@ -213,7 +213,7 @@
       "id": "de-veldboom",
       "title": "De Veldboom",
       "summary": "A vertical farming tower for growing food at home. Print it yourself with the free files.",
-      "image": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/main/assets/media/tower-instagram.jpg",
+      "image": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/launcher-redesign/assets/media/tower-instagram.jpg",
       "stage": "Files available",
       "now": "All parts are ready to print. The web shop for ready-made kits is a preview, so nothing is for sale yet.",
       "milestones": [],
@@ -281,7 +281,7 @@
       "tagline": "Race, build and grow on the island of Eline.",
       "early": true,
       "description": "Race, build and grow on the solarpunk island of Eline. Drive the VS Lens and four tiers of Chaos-physics cars, race AI rivals that learn your lines, watch cinematic replays, buy land, build a sea-to-fuel industry chain and watch the island city grow around you.",
-      "image": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/main/assets/godspeed-hero.jpg",
+      "image": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/launcher-redesign/assets/godspeed-hero.jpg",
       "repo": "VeldboomStudios/godspeed-releases",
       "exe": "Isle_Of_Eline.exe"
     },
@@ -290,7 +290,7 @@
       "title": "VS Lens Configurator",
       "tagline": "Build your own car, then test it in the wind tunnel.",
       "description": "Configure the VS Lens in the Veldboom factory showroom: both bodies, paints and finishes, wheels, and the aero kit piece by piece. Run the wind tunnel on whatever you have built — a solved airflow field you can probe with the smoke wand, with drag, downforce, balance and separation read off the car as you change it. Indicative pricing — not final.",
-      "image": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/main/assets/vslens-hero.jpg",
+      "image": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/launcher-redesign/assets/vslens-hero.jpg",
       "repo": "VeldboomStudios/vslens-configurator",
       "exe": "Isle_Of_Eline.exe",
       "args": [
@@ -304,7 +304,7 @@
       "title": "FILA(pparte)MENT",
       "tagline": "Walk through two Bijlmer flats from 1972.",
       "description": "Geldershoofd and Gravestein, two honeycomb flats from 1972 in the Bijlmermeer, Amsterdam Zuidoost, as a digital twin rebuilt from open data. Explore freely: switch layers, take the buildings apart floor by floor, cut into the homes, walk in, ride the lifts and move the sun through the day. Then race the Gliphoeve Grand Prix, a 799 m street circuit around both flats, in the VS Lens against AI drivers. Dutch interface.",
-      "image": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/main/assets/filappartement-hero.jpg",
+      "image": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/launcher-redesign/assets/filappartement-hero.jpg",
       "repo": "VeldboomStudios/filappartement-releases",
       "exe": "Filappartement.exe"
     },
@@ -313,7 +313,7 @@
       "title": "Bijlmer Grand Prix",
       "tagline": "Race the VS Lens against five AI drivers on three circuits through Amsterdam Zuidoost.",
       "description": "Race the VS Lens through the Bijlmer, Amsterdam Zuidoost. Three circuits from the digital twin: the Gliphoeve Grand Prix around Geldershoofd and Gravestein (813 m), the Mandelapark Grand Prix over the park paths along the water (1.4 km) and the Kraaiennest Grand Prix under the metro and past the station (914 m). Five AI drivers, tyre walls and barriers along the track, best laps per circuit. Keyboard or controller, Dutch and English.",
-      "image": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/main/assets/bijlmer-grand-prix-hero.jpg",
+      "image": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/launcher-redesign/assets/bijlmer-grand-prix-hero.jpg",
       "repo": "VeldboomStudios/bijlmer-grand-prix-releases",
       "exe": "BijlmerRace.exe"
     }
@@ -325,7 +325,7 @@
       "tagline": "A vertical farming tower you print yourself, with free files.",
       "description": "Print-ready STEP files for the De Veldboom vertical farming tower: the 6-hole tower segment that screws into the base (Verticalfarmingdoublev9), planter cup, reservoir base, lid, rainhead, grow-light ring, sponge layer + bucket, sprout rack, plus the full tower assembly. Pick a part to turn it around in 3D before downloading.",
       "repo": "VeldboomStudios/veldboom-tower-files",
-      "cover": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/main/assets/parts/Towerv3.glb",
+      "cover": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/launcher-redesign/assets/parts/Towerv3.glb",
       "media": [
         {
           "type": "youtube",
@@ -351,7 +351,7 @@
           "type": "instagram",
           "url": "",
           "title": "Working towards a solarpunk future",
-          "thumb": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/main/assets/media/tower-instagram.jpg"
+          "thumb": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/launcher-redesign/assets/media/tower-instagram.jpg"
         }
       ],
       "parts": {
@@ -367,28 +367,28 @@
         "sproutrack": "Sprout rack"
       },
       "thumbs": {
-        "Towerv3": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/main/assets/parts/thumbs/Towerv3.webp",
-        "Verticalfarmingdoublev9": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/main/assets/parts/thumbs/Verticalfarmingdoublev9.webp",
-        "Planter": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/main/assets/parts/thumbs/Planter.webp",
-        "base": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/main/assets/parts/thumbs/base.webp",
-        "LID": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/main/assets/parts/thumbs/LID.webp",
-        "rainhead2": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/main/assets/parts/thumbs/rainhead2.webp",
-        "DeVeldboomLightring": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/main/assets/parts/thumbs/DeVeldboomLightring.webp",
-        "DeVeldboomspongelayer": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/main/assets/parts/thumbs/DeVeldboomspongelayer.webp",
-        "DeVeldboomspongelayerbucket": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/main/assets/parts/thumbs/DeVeldboomspongelayerbucket.webp",
-        "sproutrack": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/main/assets/parts/thumbs/sproutrack.webp"
+        "Towerv3": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/launcher-redesign/assets/parts/thumbs/Towerv3.webp",
+        "Verticalfarmingdoublev9": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/launcher-redesign/assets/parts/thumbs/Verticalfarmingdoublev9.webp",
+        "Planter": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/launcher-redesign/assets/parts/thumbs/Planter.webp",
+        "base": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/launcher-redesign/assets/parts/thumbs/base.webp",
+        "LID": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/launcher-redesign/assets/parts/thumbs/LID.webp",
+        "rainhead2": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/launcher-redesign/assets/parts/thumbs/rainhead2.webp",
+        "DeVeldboomLightring": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/launcher-redesign/assets/parts/thumbs/DeVeldboomLightring.webp",
+        "DeVeldboomspongelayer": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/launcher-redesign/assets/parts/thumbs/DeVeldboomspongelayer.webp",
+        "DeVeldboomspongelayerbucket": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/launcher-redesign/assets/parts/thumbs/DeVeldboomspongelayerbucket.webp",
+        "sproutrack": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/launcher-redesign/assets/parts/thumbs/sproutrack.webp"
       },
       "previews": {
-        "Towerv3.STEP": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/main/assets/parts/Towerv3.glb",
-        "Verticalfarmingdoublev9.STEP": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/main/assets/parts/Verticalfarmingdoublev9.glb",
-        "Planter.step": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/main/assets/parts/Planter.glb",
-        "base.STEP": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/main/assets/parts/base.glb",
-        "LID.STEP": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/main/assets/parts/LID.glb",
-        "rainhead2.STEP": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/main/assets/parts/rainhead2.glb",
-        "DeVeldboomLightring.STEP": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/main/assets/parts/DeVeldboomLightring.glb",
-        "DeVeldboomspongelayer.STEP": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/main/assets/parts/DeVeldboomspongelayer.glb",
-        "DeVeldboomspongelayerbucket.STEP": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/main/assets/parts/DeVeldboomspongelayerbucket.glb",
-        "sproutrack.STEP": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/main/assets/parts/sproutrack.glb"
+        "Towerv3.STEP": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/launcher-redesign/assets/parts/Towerv3.glb",
+        "Verticalfarmingdoublev9.STEP": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/launcher-redesign/assets/parts/Verticalfarmingdoublev9.glb",
+        "Planter.step": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/launcher-redesign/assets/parts/Planter.glb",
+        "base.STEP": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/launcher-redesign/assets/parts/base.glb",
+        "LID.STEP": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/launcher-redesign/assets/parts/LID.glb",
+        "rainhead2.STEP": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/launcher-redesign/assets/parts/rainhead2.glb",
+        "DeVeldboomLightring.STEP": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/launcher-redesign/assets/parts/DeVeldboomLightring.glb",
+        "DeVeldboomspongelayer.STEP": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/launcher-redesign/assets/parts/DeVeldboomspongelayer.glb",
+        "DeVeldboomspongelayerbucket.STEP": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/launcher-redesign/assets/parts/DeVeldboomspongelayerbucket.glb",
+        "sproutrack.STEP": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/launcher-redesign/assets/parts/sproutrack.glb"
       }
     }
   ]
