@@ -3,6 +3,12 @@
   "githubClientId": "Ov23li6jruARbX2fJaNC",
   "news": [
     {
+      "title": "Bijlmer Grand Prix 0.1.0 — three circuits through the Bijlmer",
+      "body": "New in the launcher: Bijlmer Grand Prix. Race the VS Lens against five AI drivers on three circuits in Amsterdam Zuidoost, rebuilt from the digital twin: around Geldershoofd and Gravestein, over the paths of the Nelson Mandela park along the water, and under the metro past Kraaiennest station. Tyre walls, barriers and kerbs line every lap, and your best laps are kept per track. Keyboard or controller, Dutch or English. The game picks graphics settings for your computer at the first start.",
+      "image": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/main/assets/bijlmer-grand-prix-hero.jpg",
+      "url": "https://github.com/VeldboomStudios/bijlmer-grand-prix-releases/releases/tag/v0.1.0"
+    },
+    {
       "title": "FILA(pparte)MENT 0.1.0 — the Bijlmer twin, now with a race",
       "body": "New in the launcher: FILA(pparte)MENT, the digital twin of Geldershoofd and Gravestein, two 1972 honeycomb flats in the Bijlmermeer. In free explore you work the twin yourself: layers on and off, every storey apart, a floor isolated or the building cut open, a walk in through entrance C and a lift ride to the top floor, the sun at any moment of the day. The Gliphoeve Grand Prix turns the streets around both flats into a 799 m circuit: the VS Lens against AI drivers on a racing line, keyboard or controller.",
       "image": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/main/assets/filappartement-hero.jpg",
@@ -80,6 +86,14 @@
       "image": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/main/assets/filappartement-hero.jpg",
       "repo": "VeldboomStudios/filappartement-releases",
       "exe": "Filappartement.exe"
+    },
+    {
+      "id": "bijlmer-grand-prix",
+      "title": "Bijlmer Grand Prix",
+      "description": "Race the VS Lens through the Bijlmer, Amsterdam Zuidoost. Three circuits from the digital twin: the Gliphoeve Grand Prix around Geldershoofd and Gravestein (813 m), the Mandelapark Grand Prix over the park paths along the water (1.4 km) and the Kraaiennest Grand Prix under the metro and past the station (914 m). Five AI drivers, tyre walls and barriers along the track, best laps per circuit. Keyboard or controller, Dutch and English.",
+      "image": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/main/assets/bijlmer-grand-prix-hero.jpg",
+      "repo": "VeldboomStudios/bijlmer-grand-prix-releases",
+      "exe": "BijlmerRace.exe"
     }
   ],
   "files": [
