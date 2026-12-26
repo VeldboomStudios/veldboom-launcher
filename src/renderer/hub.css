@@ -1,141 +1,145 @@
 /* The Updates and Projects pages. Colours come from the variables in styles.css. */
 
 .nav-count {
-  float: right;
-  min-width: 20px;
-  padding: 1px 6px;
-  border-radius: 10px;
+  min-width: 22px;
+  margin-left: auto;
+  padding: 1px 7px;
   background: var(--accent);
-  color: #06122b;
-  font-size: 11.5px;
+  color: var(--on-accent);
+  font-size: 12px;
   font-weight: 700;
   text-align: center;
 }
-
-:is(.nav-item, .news-chip, .hub-chip, .update-card, .project-card, .btn, .detail-close):focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-.news-chip { font-family: inherit; text-align: left; }
 
 /* Filter */
 .hub-filter { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
 .hub-filter:empty { display: none; }
 .hub-chip {
-  padding: 7px 14px;
-  border-radius: 20px;
-  border: 1px solid var(--border);
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--edge);
   background: none;
-  color: var(--text-dim);
-  font: inherit;
-  font-size: 13px;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
   cursor: pointer;
 }
-.hub-chip:hover { color: var(--text); }
+.hub-chip:hover { border-color: var(--text); }
 .hub-chip[aria-pressed='true'] { background: var(--text); border-color: var(--text); color: var(--bg); }
 
 /* Updates */
-.updates-list { display: flex; flex-direction: column; gap: 12px; max-width: 900px; }
+.updates-list { border-top: 1px solid var(--border); }
 .update-card {
   display: flex;
-  gap: 18px;
-  padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--bg-card);
+  align-items: center;
+  gap: 28px;
+  width: 100%;
+  padding: 18px 12px 18px 0;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background: none;
   color: var(--text);
-  font: inherit;
   text-align: left;
   cursor: pointer;
 }
-.update-card:hover { background: var(--bg-card-hover); }
+.update-card:hover { background: var(--bg-card); }
 .update-shot {
   flex: none;
-  width: 192px;
+  width: 224px;
   aspect-ratio: 16 / 9;
-  align-self: flex-start;
-  border-radius: 8px;
-  background: var(--border) center / cover;
+  background: var(--bg-card) center / cover;
 }
-.update-text { display: flex; flex-direction: column; gap: 5px; min-width: 0; padding: 2px 6px 2px 0; }
-.update-meta { display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: var(--text-dim); }
-.update-project { color: var(--text); font-weight: 600; }
+.update-text { flex: 1; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.update-meta { display: flex; gap: 10px; color: var(--text-soft); font-size: 14px; }
+.update-project { color: var(--accent-hover); font-weight: 600; }
 .update-new {
-  padding: 1px 8px;
-  border-radius: 10px;
+  flex: none;
+  padding: 4px 10px;
   background: var(--accent);
-  color: #06122b;
-  font-size: 11.5px;
+  color: var(--on-accent);
+  font-size: 13px;
   font-weight: 700;
 }
-.update-title { font-size: 16px; font-weight: 600; line-height: 1.35; }
+.update-title { font: 700 24px/1.1 var(--display); letter-spacing: -0.018em; }
 .update-excerpt {
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  font-size: 13.5px;
-  line-height: 1.5;
-  color: var(--text-dim);
+  max-width: 64ch;
+  color: var(--text-soft);
 }
 
 /* One update */
 .post-body {
   margin: 12px 0 22px;
-  font-size: 14.5px;
-  line-height: 1.65;
+  color: var(--text-soft);
+  font-size: 16px;
+  line-height: 1.6;
   white-space: pre-line;
   user-select: text;
 }
 #post-meta { margin-bottom: 6px; }
 
 /* Projects */
-.projects-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 20px; }
+.projects-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; }
 .project-card {
   display: flex;
   flex-direction: column;
   padding: 0;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  overflow: hidden;
-  background: var(--bg-card);
+  border: 0;
+  background: none;
   color: var(--text);
-  font: inherit;
   text-align: left;
   cursor: pointer;
 }
-.project-card:hover { background: var(--bg-card-hover); }
-.project-cover { width: 100%; aspect-ratio: 16 / 9; background: var(--border) center / cover; }
-.project-info { display: flex; flex-direction: column; gap: 8px; padding: 16px 18px 18px; flex: 1; }
+.project-card:hover .project-title { color: var(--accent-hover); }
+.project-cover { width: 100%; aspect-ratio: 16 / 9; background: var(--bg-card) center / cover; }
+.project-info { flex: 1; display: flex; flex-direction: column; gap: 8px; padding-top: 14px; }
+.project-title { font: 700 24px/1.1 var(--display); letter-spacing: -0.018em; }
+.project-cover { width: 100%; aspect-ratio: 16 / 9; background: var(--bg-card) center / cover; }
+.project-info { flex: 1; display: flex; flex-direction: column; gap: 8px; padding-top: 14px; }
 .project-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .project-title { font-size: 17px; font-weight: 700; }
-.project-stage {
-  flex: none;
-  padding: 3px 10px;
-  border-radius: 20px;
-  background: rgba(46, 204, 113, 0.15);
-  color: var(--green);
-  font-size: 12px;
-  font-weight: 600;
+.project-stage { color: var(--accent); font-size: 14px; font-weight: 600; }
+.project-summary { color: var(--text-soft); }
+.project-latest { margin-top: auto; padding-top: 4px; color: var(--text-dim); font-size: 13px; }
+
+/* The first project, wide */
+.project-first { grid-column: 1 / -1; background: var(--bg-card); }
+.project-first-top { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); }
+.project-first .project-cover { height: 100%; }
+.project-first-side { display: flex; flex-direction: column; gap: 12px; padding: 28px; }
+.project-first-side h2 { font-size: 44px; }
+.project-first-side .project-links { margin-top: auto; padding-top: 12px; }
+.timeline {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  margin: 28px;
+  border-top: 2px solid var(--text-dim);
+  list-style: none;
 }
-.project-summary { font-size: 13.5px; line-height: 1.5; color: var(--text-dim); }
-.project-latest { margin-top: auto; padding-top: 4px; font-size: 12.5px; color: var(--text-dim); }
+.timeline li { padding-right: 12px; }
+.timeline li::before { content: ''; display: block; width: 2px; height: 12px; margin-bottom: 8px; background: var(--text-dim); }
+.timeline span { display: block; color: var(--text-dim); font-size: 13px; }
+.timeline strong { font-weight: 600; line-height: 1.35; }
+.timeline li:last-child::before { background: var(--accent); }
+.timeline li:last-child span { color: var(--accent); }
 
 /* One project */
-#project-page { max-width: 900px; }
+#project-page { max-width: 984px; }
 .project-banner {
-  height: min(320px, 40vh);
-  margin: 16px 0 22px;
-  border-radius: 14px;
-  background: var(--border) center / cover;
+  aspect-ratio: 16 / 9;
+  max-height: 60vh;
+  margin-bottom: 24px;
+  background: var(--bg-card) center / cover;
 }
-.project-page-head { display: flex; align-items: center; gap: 14px; }
-.project-page-head h1 { font-size: 28px; }
-.project-lead { margin-top: 8px; max-width: 68ch; font-size: 15.5px; line-height: 1.6; color: var(--text-dim); }
-.project-section { margin-top: 30px; }
-.project-section h2 { margin-bottom: 10px; font-size: 17px; }
-.project-text { max-width: 68ch; font-size: 14px; line-height: 1.6; color: var(--text-dim); }
+.project-page-head h1 { margin-top: 6px; }
+.project-lead { max-width: 62ch; margin-top: 12px; color: var(--text-soft); font-size: 17px; }
+.project-section { margin-top: 36px; }
+.project-section h2 { margin-bottom: 12px; }
+.project-text { max-width: 68ch; color: var(--text-soft); }
 .project-links { display: flex; flex-wrap: wrap; gap: 10px; }
 .milestones { list-style: none; }
 .milestones li {
@@ -152,8 +156,7 @@
   top: 6px;
   width: 9px;
   height: 9px;
-  border-radius: 50%;
-  background: var(--green);
+  background: var(--accent);
 }
 .milestones li:not(:last-child)::after {
   content: '';
@@ -166,4 +169,4 @@
 }
 .milestones li > * { grid-column: 2; }
 .milestones .milestone-date { grid-column: 1; grid-row: 1; font-size: 13px; line-height: 1.6; color: var(--text-dim); }
-.milestone-title { font-size: 14.5px; font-weight: 600; }
+.milestone-title { font-weight: 600; }

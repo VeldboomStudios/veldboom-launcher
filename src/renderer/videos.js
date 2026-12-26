@@ -36,12 +36,10 @@ document.getElementById('video-close').addEventListener('click', closeVideo);
 videoOverlay.addEventListener('click', (e) => {
   if (e.target === videoOverlay) closeVideo();
 });
-document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') closeVideo();
-});
 
 // --- Videos page ---
 
+const QUEUE = 5; // videos listed beside the player
 let channelVideos = [];
 let stage = null; // the video in the large player on the page
 
@@ -67,7 +65,9 @@ function renderStage(play) {
     const start = el('button', 'stage-start');
     start.setAttribute('aria-label', `Play ${stage.title}`);
     setVideoPicture(start, stage);
-    start.appendChild(el('span', 'stage-play', '▶'));
+    const mark = el('span', 'stage-play');
+    mark.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg>';
+    start.appendChild(mark);
     start.addEventListener('click', () => renderStage(true));
     screen.appendChild(start);
   }
@@ -112,6 +112,7 @@ function renderVideos() {
   };
   const playOnStage = (video) => {
     stage = video;
+    renderVideos();
     renderStage(true);
     document.querySelector('.content').scrollTop = 0;
   };
@@ -126,9 +127,15 @@ function renderVideos() {
     stage = videos[0] || older[0] || null;
     renderStage(false);
   }
-  section('Latest videos', videos, 'video-grid', playOnStage);
+  // The newest ones stand beside the player, the rest below it.
+  const beside = [...videos, ...older].slice(0, QUEUE + 1).filter((v) => v.id !== stage.id).slice(0, QUEUE);
+  document
+    .getElementById('videos-queue')
+    .replaceChildren(...beside.map((v) => videoCard(v, playOnStage)));
+  const below = (list) => list.filter((v) => v !== stage && !beside.includes(v));
+  section('More videos', below(videos), 'video-grid', playOnStage);
   section('Shorts', channelVideos.filter((v) => v.short), 'shorts-grid', openVideo);
-  section('From our projects', older, 'video-grid', playOnStage);
+  section('From our projects', below(older), 'video-grid', playOnStage);
 }
 
 async function openVideos(opts) {

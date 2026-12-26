@@ -31,6 +31,7 @@ function parseRelease(repo, rel) {
     parts,
     size: parts.reduce((s, p) => s + p.size, 0),
     notes: rel.body || '',
+    published: rel.published_at || '',
   };
 }
 

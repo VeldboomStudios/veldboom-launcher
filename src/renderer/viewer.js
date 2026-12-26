@@ -162,7 +162,8 @@ function loadModel(url) {
 const PART_MATERIAL = { color: 0x8fbf6e, metalness: 0.1, roughness: 0.55 };
 
 window.mountPartThumb = (container, url, opts = {}) => {
-  const speed = opts.speed != null ? opts.speed : 0.35; // radians / second
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let speed = calm ? 0 : opts.speed != null ? opts.speed : 0.35; // radians / second
   const margin = opts.margin != null ? opts.margin : 1.05;
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -235,9 +236,28 @@ window.mountPartThumb = (container, url, opts = {}) => {
   function tick(now) {
     if (disposed) return;
     raf = requestAnimationFrame(tick);
+    // On another page of the launcher: nothing to see, so nothing to draw.
+    if (!container.clientWidth) {
+      last = now;
+      return;
+    }
     pivot.rotation.y += ((now - last) / 1000) * speed;
     last = now;
     renderer.render(scene, camera);
+  }
+
+  if (opts.drag) {
+    const canvas = renderer.domElement;
+    canvas.classList.add('thumb-drag');
+    canvas.addEventListener('pointerdown', (e) => {
+      canvas.setPointerCapture(e.pointerId);
+      speed = 0; // the player has taken over
+    });
+    canvas.addEventListener('pointermove', (e) => {
+      if (!canvas.hasPointerCapture(e.pointerId)) return;
+      pivot.rotation.y += e.movementX * 0.01;
+      pivot.rotation.x = Math.max(-1.2, Math.min(1.2, pivot.rotation.x + e.movementY * 0.01));
+    });
   }
 
   loadModel(url)
@@ -266,6 +286,7 @@ window.mountPartThumb = (container, url, opts = {}) => {
       cancelAnimationFrame(raf);
       ro.disconnect();
       renderer.dispose();
+      renderer.forceContextLoss(); // browsers allow only a handful of live 3D canvases
       renderer.domElement.remove();
     },
   };

@@ -8,20 +8,25 @@ const running = new Set(); // game ids with a live process
 const grid = document.getElementById('game-grid');
 const emptyState = document.getElementById('empty-state');
 const statusMessage = document.getElementById('status-message');
-const overlay = document.getElementById('detail-overlay');
 const loginOverlay = document.getElementById('login-overlay');
 
 // --- View switching ---
 
-const VIEWS = ['library', 'updates', 'projects', 'project', 'videos', 'files'];
+const VIEWS = ['library', 'game', 'updates', 'projects', 'project', 'videos', 'files'];
+// Pages that belong to another page keep that one marked in the sidebar.
+const PARENT_VIEW = { game: 'library', project: 'projects' };
+let currentView = 'library';
 
 function showView(view) {
   stopPageVideo();
-  // A single project belongs to the Projects page, so that stays marked in the sidebar.
-  const nav = view === 'project' ? 'projects' : view;
-  document
-    .querySelectorAll('.nav-item')
-    .forEach((b) => b.classList.toggle('active', b.dataset.view === nav));
+  currentView = view;
+  if (view !== 'game') selectedId = null;
+  const nav = PARENT_VIEW[view] || view;
+  document.querySelectorAll('.nav-item').forEach((b) => {
+    b.classList.toggle('active', b.dataset.view === nav);
+    if (b.dataset.view === nav) b.setAttribute('aria-current', 'page');
+    else b.removeAttribute('aria-current');
+  });
   for (const v of VIEWS) document.getElementById(`view-${v}`).classList.toggle('hidden', v !== view);
   document.querySelector('.content').scrollTop = 0;
 }
@@ -69,7 +74,7 @@ function renderUser() {
       loadFiles();
     });
   } else {
-    box.innerHTML = '<button id="signin-btn" class="btn btn-primary btn-block">Sign in with GitHub</button>';
+    box.innerHTML = '<button id="signin-btn" class="btn btn-ghost btn-block">Sign in with GitHub</button>';
     box.querySelector('#signin-btn').addEventListener('click', startLogin);
   }
 }
@@ -368,52 +373,6 @@ document.getElementById('feedback-send').addEventListener('click', async () => {
 
 // --- Library (games) ---
 
-function badgeFor(game) {
-  if (busy.has(game.id)) {
-    const b = busy.get(game.id);
-    const pct = Math.round(b.pct * 100);
-    return `<span class="badge busy">${b.phase === 'downloading' ? `Downloading ${pct}%` : 'Installing…'}</span>`;
-  }
-  if (running.has(game.id)) return '<span class="badge running">Running</span>';
-  const labels = {
-    installed: 'Installed',
-    available: 'Install',
-    update: 'Update available',
-    coming_soon: 'Coming soon',
-  };
-  return `<span class="badge ${game.status}">${labels[game.status] || game.status}</span>`;
-}
-
-// --- News hero (manifest-driven — post news by editing games.json on GitHub) ---
-
-function renderNewsHero(news) {
-  const hero = document.getElementById('news-hero');
-  if (!news.length) { hero.classList.add('hidden'); return; }
-  const n = news[0];
-  const image = postImage(n);
-  hero.classList.remove('hidden');
-  hero.style.backgroundImage = image ? `url('${image}')` : '';
-  hero.innerHTML = `
-    <div class="news-scrim"></div>
-    <div class="news-content">
-      <div class="news-kicker">News</div>
-      <div class="news-title"></div>
-      <div class="news-body"></div>
-      <button class="btn btn-primary btn-small" id="news-more">Read more</button>
-    </div>
-    <div class="news-chips"></div>`;
-  hero.querySelector('.news-title').textContent = n.title || '';
-  hero.querySelector('.news-body').textContent = n.body || '';
-  hero.querySelector('#news-more').addEventListener('click', () => openPost(n));
-  for (const m of news.slice(1, 4)) {
-    const chip = document.createElement('button');
-    chip.className = 'news-chip';
-    chip.textContent = m.title || '';
-    chip.addEventListener('click', () => openPost(m));
-    hero.querySelector('.news-chips').appendChild(chip);
-  }
-}
-
 // "1 download", "1,234 downloads"; empty while there is nothing to count or show.
 function fmtDownloads(count, noun = 'download') {
   if (!count) return '';
@@ -426,30 +385,173 @@ function fmtPlaytime(ms) {
   return h >= 1 ? `${h.toFixed(1)} h` : `${Math.round(ms / 60000)} min`;
 }
 
+function button(label, className, onClick) {
+  const btn = document.createElement('button');
+  btn.className = `btn ${className}`;
+  btn.textContent = label;
+  if (onClick) btn.addEventListener('click', onClick);
+  else btn.disabled = true;
+  return btn;
+}
+
+const ICONS = {
+  play: 'M7 4l13 8-13 8z',
+  down: 'M12 4v11M7 11l5 5 5-5M5 20h14',
+};
+
+function withIcon(btn, name) {
+  btn.insertAdjacentHTML(
+    'afterbegin',
+    `<svg class="icon-${name}" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`
+  );
+  return btn;
+}
+
+// Release notes are written for GitHub. This drops the marks around the words, and the
+// first heading, which repeats the title of the page.
+function plainNotes(text) {
+  return text
+    .replace(/\r/g, '')
+    .replace(/^#+ .*\n+/, '')
+    .replace(/^#+ +/gm, '')
+    .replace(/^[-*] +/gm, '• ')
+    .replace(/\*\*(.+?)\*\*/g, '$1')
+    .replace(/`([^`\n]+)`/g, '$1')
+    .replace(/\[([^\]\n]+)\]\([^)\s]+\)/g, '$1');
+}
+
+function progressText(b) {
+  return b.phase === 'downloading' ? `Downloading ${Math.round(b.pct * 100)}%` : 'Installing…';
+}
+
+// The one thing a player most likely wants to do with a game right now. Used on the
+// cards, in the banner and on the game's own page, so they always agree.
+function mainAction(game) {
+  const b = busy.get(game.id);
+  if (b) return button(progressText(b), 'btn-ghost');
+  if (running.has(game.id)) return button('Running', 'btn-play');
+  if (game.status === 'installed') return withIcon(button('Play', 'btn-play', () => launchGame(game)), 'play');
+  if (game.status === 'update') return withIcon(button('Update', 'btn-primary', () => installGame(game)), 'down');
+  if (game.status === 'available') return withIcon(button('Install', 'btn-ghost', () => installGame(game)), 'down');
+  // Early builds are only visible to signed-in testers.
+  if (game.early && !user) return button('Sign in to play', 'btn-ghost', startLogin);
+  return button('Coming soon', 'btn-ghost');
+}
+
+// The first sentence stands in for games whose catalog entry has no short line.
+function tagline(item) {
+  return item.tagline || (/^.*?[.!?](?=\s|$)/.exec(item.description || '') || [''])[0];
+}
+
+function coverImage(url) {
+  const img = document.createElement('img');
+  img.alt = '';
+  img.addEventListener('error', () => img.classList.add('hidden'));
+  if (url) img.src = url;
+  else img.classList.add('hidden');
+  return img;
+}
+
+// The banner shows what you played last, or else the newest game in the updates.
+function featuredGame() {
+  const played = games
+    .filter((g) => g.installedVersion && g.lastPlayed)
+    .sort((a, b) => new Date(b.lastPlayed) - new Date(a.lastPlayed))[0];
+  if (played) return { game: played, label: 'Continue playing' };
+  for (const post of hubNews()) {
+    const game = games.find(
+      (g) => g.status !== 'coming_soon' && g.repo && (post.url || '').startsWith(`https://github.com/${g.repo}/`)
+    );
+    if (game) return { game, label: `Newest release, ${fmtDay(post.date)}` };
+  }
+  const game = games.find((g) => g.status !== 'coming_soon') || games[0];
+  return game ? { game, label: '' } : null;
+}
+
+// hub.js loads after this file and fills in the news on its own time.
+function hubNews() {
+  return typeof hub === 'undefined' ? [] : hub.news;
+}
+
+function renderFeatured(pick) {
+  const box = document.getElementById('featured');
+  box.innerHTML = '';
+  box.classList.toggle('hidden', !pick);
+  if (!pick) return;
+  const { game, label } = pick;
+
+  const cover = document.createElement('button');
+  cover.className = 'cover';
+  cover.setAttribute('aria-label', `About ${game.title}`);
+  cover.appendChild(coverImage(game.image));
+  cover.addEventListener('click', () => openDetail(game.id));
+
+  const side = document.createElement('div');
+  side.className = 'featured-side';
+  side.innerHTML = `
+    <div class="featured-label"></div>
+    <h2></h2>
+    <p></p>
+    <div class="featured-action"></div>
+    <div class="featured-meta"></div>`;
+  side.querySelector('.featured-label').textContent = label;
+  side.querySelector('h2').textContent = game.title;
+  side.querySelector('p').textContent = tagline(game);
+  side.querySelector('.featured-action').appendChild(mainAction(game));
+  const version = game.installedVersion || (game.latest && game.latest.version);
+  const played = fmtPlaytime(game.playMs);
+  side.querySelector('.featured-meta').textContent = [
+    version && `Version ${version}`,
+    played && `played ${played}`,
+    fmtDownloads(game.downloads),
+  ]
+    .filter(Boolean)
+    .join(', ');
+  box.append(cover, side);
+}
+
+function gameCard(game) {
+  const card = document.createElement('article');
+  card.className = 'game-card';
+  card.dataset.game = game.id;
+  card.innerHTML = `
+    <button class="cover" tabindex="-1" aria-hidden="true"></button>
+    <h3><button class="card-title"></button></h3>
+    <p class="card-line"></p>
+    <div class="card-actions"><span class="card-meta"></span></div>`;
+  card.querySelector('.cover').appendChild(coverImage(game.image));
+  card.querySelector('.card-title').textContent = game.title;
+  card.querySelector('.card-line').textContent = tagline(game);
+  for (const el of card.querySelectorAll('.cover, .card-title')) {
+    el.addEventListener('click', () => openDetail(game.id));
+  }
+  card.querySelector('.card-actions').prepend(mainAction(game));
+  const size = game.status === 'available' && game.latest ? fmtSize(game.latest.size) : '';
+  card.querySelector('.card-meta').textContent = [size, fmtDownloads(game.downloads)]
+    .filter(Boolean)
+    .join(', ');
+  return card;
+}
+
 function renderGrid() {
-  grid.innerHTML = '';
   const products = filesData.items || [];
   emptyState.classList.toggle('hidden', games.length + products.length > 0);
-  for (const game of games) {
-    const card = document.createElement('div');
-    card.className = 'game-card';
-    const coverStyle = game.image ? `style="background-image:url('${game.image}')"` : '';
-    const initial = game.title ? game.title[0].toUpperCase() : '?';
-    const b = busy.get(game.id);
-    card.innerHTML = `
-      <div class="game-cover" ${coverStyle}>${game.image ? '' : initial}</div>
-      <div class="card-progress"><div class="fill" style="width:${b ? b.pct * 100 : 0}%"></div></div>
-      <div class="game-info">
-        <div class="game-title"></div>
-        <div class="card-meta">${badgeFor(game)}<span class="card-downloads"></span></div>
-      </div>`;
-    card.querySelector('.game-title').textContent = game.title;
-    card.querySelector('.card-downloads').textContent = fmtDownloads(game.downloads);
-    card.addEventListener('click', () => openDetail(game.id));
-    grid.appendChild(card);
-  }
+  const pick = featuredGame();
+  renderFeatured(pick);
+  const rest = games.filter((g) => !pick || g.id !== pick.game.id);
   // Downloadable products (3D part sets) sit in the same catalog as the games.
-  for (const item of products) grid.appendChild(productCard(item));
+  grid.replaceChildren(...rest.map(gameCard), ...products.map(productCard));
+}
+
+// Download progress arrives many times a second: only the label changes then.
+function updateProgress(game) {
+  const b = busy.get(game.id);
+  for (const btn of document.querySelectorAll(
+    `[data-game="${game.id}"] .btn:disabled, .featured-action .btn:disabled`
+  )) {
+    if (btn.closest('.featured-action') && featuredGame().game.id !== game.id) continue;
+    btn.textContent = progressText(b);
+  }
 }
 
 // --- Products (3D file sets) in the library ---
@@ -498,39 +600,39 @@ function mountThumb(el, url, opts) {
 function productCard(item) {
   let entry = productCards.get(item.id);
   if (!entry) {
-    const card = document.createElement('div');
-    card.className = 'game-card product-card';
+    const card = document.createElement('article');
+    card.className = 'game-card';
     card.innerHTML = `
-      <div class="game-cover product-cover"><span class="cover-chip">3D files</span></div>
-      <div class="game-info">
-        <div class="game-title"></div>
-        <div class="card-meta"><span class="badge"></span><span class="card-downloads"></span></div>
-      </div>`;
-    card.querySelector('.game-title').textContent = item.title;
-    card.addEventListener('click', () => openProduct(item.id));
+      <button class="cover cover-3d" tabindex="-1" aria-hidden="true"></button>
+      <h3><button class="card-title"></button></h3>
+      <p class="card-line"></p>
+      <div class="card-actions"><span class="card-meta"></span></div>`;
+    card.querySelector('.card-title').textContent = item.title;
+    card.querySelector('.card-line').textContent = tagline(item);
+    for (const el of card.querySelectorAll('.cover, .card-title')) {
+      el.addEventListener('click', () => openProduct(item.id));
+    }
+    card
+      .querySelector('.card-actions')
+      .prepend(button('View files', 'btn-ghost', () => openProduct(item.id)));
     const url = coverUrlFor(item);
-    entry = {
-      el: card,
-      badge: card.querySelector('.badge'),
-      downloads: card.querySelector('.card-downloads'),
-      thumb: url ? mountThumb(card.querySelector('.product-cover'), url, { speed: 0.3 }) : null,
-    };
+    if (url) mountThumb(card.querySelector('.cover'), url, { speed: 0.3 });
+    entry = { el: card, meta: card.querySelector('.card-meta') };
     productCards.set(item.id, entry);
   }
-  if (item.access) {
-    const count = groupParts(item).length;
-    entry.badge.className = 'badge available';
-    entry.badge.textContent = `${count} part${count === 1 ? '' : 's'}`;
-  } else {
-    entry.badge.className = 'badge coming_soon';
-    entry.badge.textContent = filesData.loggedIn ? 'No access' : 'Sign in to access';
-  }
-  entry.downloads.textContent = fmtDownloads(item.downloads, 'file download');
+  entry.meta.textContent = item.access
+    ? fmtDownloads(item.downloads, 'file download')
+    : filesData.loggedIn
+      ? 'No access'
+      : 'Sign in to access';
   return entry.el;
 }
 
-const productOverlay = document.getElementById('product-overlay');
-let productThumb = null;
+function openProduct(id) {
+  showView('files');
+  const panel = document.querySelector(`[data-product="${CSS.escape(id)}"]`);
+  if (panel) panel.scrollIntoView();
+}
 
 // --- Product media (build videos / posts) ---
 // Videos play inside the launcher (see videos.js); posts go out to the browser, since
@@ -580,67 +682,21 @@ function fillMediaStrip(list, entries) {
   return media.length;
 }
 
-function renderMedia(item) {
-  const count = fillMediaStrip(document.getElementById('product-media-list'), item.media);
-  document.getElementById('product-media').classList.toggle('hidden', count === 0);
-}
-
-function openProduct(id) {
-  const item = filesData.items.find((i) => i.id === id);
-  if (!item) return;
-
-  document.getElementById('product-title').textContent = item.title;
-
-  const meta = [];
-  if (item.version) meta.push(`v${item.version}`);
-  if (item.access && item.assets.length) {
-    const count = groupParts(item).length;
-    meta.push(`${count} part${count === 1 ? '' : 's'}`);
-    meta.push(formatColumns(item).join(' / '));
-  }
-  if (item.downloads) meta.push(fmtDownloads(item.downloads, 'file download'));
-  document.getElementById('product-meta').textContent = meta.join('  ·  ') || 'No release yet';
-  document.getElementById('product-desc').textContent = item.description || '';
-
-  renderMedia(item);
-
-  const parts = document.getElementById('product-parts');
-  parts.innerHTML = '<h3>Parts</h3>';
-  parts.appendChild(buildPartsTable(item));
-
-  const hero = document.getElementById('product-hero');
-  if (productThumb) productThumb.dispose();
-  productThumb = null;
-  hero.innerHTML = '';
-  const url = coverUrlFor(item);
-  if (url) productThumb = mountThumb(hero, url, { speed: 0.25 });
-
-  productOverlay.classList.remove('hidden');
-}
-
-function closeProduct() {
-  productOverlay.classList.add('hidden');
-  if (productThumb) productThumb.dispose();
-  productThumb = null;
-  document.getElementById('product-hero').innerHTML = '';
-}
-
-document.getElementById('product-close').addEventListener('click', closeProduct);
-productOverlay.addEventListener('click', (e) => {
-  if (e.target === productOverlay) closeProduct();
-});
+let gameCameFrom = 'library';
 
 function openDetail(id) {
+  if (currentView !== 'game') gameCameFrom = currentView;
   selectedId = id;
+  document.getElementById('detail-back-label').textContent =
+    gameCameFrom === 'library' ? 'Library' : 'Back';
+  showView('game');
   renderDetail();
   const game = games.find((g) => g.id === id);
   if (game) loadDlc(game);
-  overlay.classList.remove('hidden');
 }
 
 function closeDetail() {
-  selectedId = null;
-  overlay.classList.add('hidden');
+  showView(gameCameFrom);
 }
 
 function renderDetail() {
@@ -648,91 +704,85 @@ function renderDetail() {
   if (!game) return;
 
   const hero = document.getElementById('detail-hero');
-  hero.style.backgroundImage = game.image ? `url('${game.image}')` : '';
+  hero.classList.toggle('hidden', !game.image);
+  if (game.image && hero.src !== game.image) hero.src = game.image;
   document.getElementById('detail-title').textContent = game.title;
-
-  const versionEl = document.getElementById('detail-version');
-  const parts = [];
-  if (game.installedVersion) parts.push(`Installed: v${game.installedVersion}`);
-  if (game.latest) parts.push(`Latest: v${game.latest.version}`);
-  if (game.downloads) parts.push(fmtDownloads(game.downloads));
-  versionEl.textContent = parts.join('  ·  ') || 'No release yet';
-
   document.getElementById('detail-desc').textContent = game.description || '';
 
-  // Playtime + last played.
-  const playEl = document.getElementById('detail-playtime');
-  const pt = fmtPlaytime(game.playMs);
-  if (pt || game.lastPlayed) {
-    const bits = [];
-    if (pt) bits.push(`Played ${pt}`);
-    if (game.lastPlayed) bits.push(`Last played ${new Date(game.lastPlayed).toLocaleDateString()}`);
-    playEl.textContent = bits.join('  ·  ');
-    playEl.classList.remove('hidden');
-  } else {
-    playEl.classList.add('hidden');
+  const latest = game.latest;
+  const facts = [
+    ['Installed', game.installedVersion],
+    ['Latest version', latest && latest.version],
+    ['Download', latest && fmtSize(latest.size)],
+    ['Downloads', game.downloads && game.downloads.toLocaleString('en')],
+    ['Released', latest && latest.published && fmtDay(latest.published.slice(0, 10))],
+    ['Played', fmtPlaytime(game.playMs)],
+    ['Last played', game.lastPlayed && fmtDay(localDay(game.lastPlayed))],
+  ].filter(([, value]) => value);
+  const list = document.getElementById('detail-facts');
+  list.innerHTML = '';
+  for (const [label, value] of facts) {
+    const cell = document.createElement('div');
+    const dt = document.createElement('dt');
+    const dd = document.createElement('dd');
+    dt.textContent = label;
+    dd.textContent = value;
+    cell.append(dt, dd);
+    list.appendChild(cell);
   }
 
   // Release notes from the game's GitHub release.
-  const notesWrap = document.getElementById('detail-notes');
-  if (game.latest && game.latest.notes && game.latest.notes.trim()) {
-    notesWrap.classList.remove('hidden');
-    document.getElementById('detail-notes-title').textContent = `What's new in v${game.latest.version}`;
-    document.getElementById('detail-notes-body').textContent = game.latest.notes.trim();
-  } else {
-    notesWrap.classList.add('hidden');
+  const notes = latest && (latest.notes || '').trim();
+  document.getElementById('detail-notes').classList.toggle('hidden', !notes);
+  if (notes) {
+    document.getElementById('detail-notes-title').textContent = `What's new in ${latest.version}`;
+    document.getElementById('detail-notes-body').textContent = plainNotes(notes);
   }
 
-  const progressWrap = document.getElementById('detail-progress');
-  const b = busy.get(game.id);
-  if (b) {
-    progressWrap.classList.remove('hidden');
-    document.getElementById('detail-progress-fill').style.width = `${b.pct * 100}%`;
-    let label = 'Installing…';
-    if (b.phase === 'downloading') {
-      label = `Downloading… ${Math.round(b.pct * 100)}%`;
-      if (b.total) label += `  ·  ${fmtSize(b.pct * b.total)} / ${fmtSize(b.total)}`;
-      if (b.bps > 0) label += `  ·  ${fmtSize(b.bps)}/s`;
-    }
-    document.getElementById('detail-progress-label').textContent = label;
-  } else {
-    progressWrap.classList.add('hidden');
-  }
+  renderDetailProgress(game);
 
   const actions = document.getElementById('detail-actions');
-  actions.innerHTML = '';
-
-  const addBtn = (label, cls, onClick, disabled) => {
-    const btn = document.createElement('button');
-    btn.className = `btn ${cls}`;
-    btn.textContent = label;
-    btn.disabled = !!disabled;
-    btn.addEventListener('click', onClick);
-    actions.appendChild(btn);
-    return btn;
-  };
-
-  if (b) {
-    addBtn('Working…', 'btn-primary', () => {}, true);
-    return;
+  const buttons = [mainAction(game)];
+  if (!busy.has(game.id) && !running.has(game.id)) {
+    if (game.status === 'update') {
+      buttons.push(withIcon(button('Play', 'btn-play', () => launchGame(game)), 'play'));
+    }
+    if (game.status === 'installed') {
+      buttons.push(button('Uninstall', 'btn-ghost', () => uninstallGame(game)));
+    }
   }
+  actions.replaceChildren(...buttons);
 
-  if (running.has(game.id)) {
-    addBtn('Running', 'btn-play', () => {}, true);
-    return;
+  const links = document.getElementById('detail-links');
+  links.innerHTML = '';
+  for (const p of hub.projects.filter((x) => (x.games || []).includes(game.id))) {
+    const link = document.createElement('button');
+    link.className = 'text-link';
+    link.textContent = `Project: ${p.title}`;
+    link.addEventListener('click', () => openProject(p.id));
+    links.appendChild(link);
   }
+}
 
-  if (game.status === 'installed') {
-    addBtn('Play', 'btn-play', () => launchGame(game));
-    addBtn('Uninstall', 'btn-ghost', () => uninstallGame(game));
-  } else if (game.status === 'update') {
-    addBtn('Update', 'btn-primary', () => installGame(game));
-    addBtn('Play', 'btn-play', () => launchGame(game));
-  } else if (game.status === 'available') {
-    addBtn('Install', 'btn-primary', () => installGame(game));
-  } else {
-    addBtn('Coming soon', 'btn-ghost', () => {}, true);
+// The day on this computer's clock, as "2026-12-26".
+function localDay(value) {
+  const d = new Date(value);
+  const two = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+}
+
+function renderDetailProgress(game) {
+  const wrap = document.getElementById('detail-progress');
+  const b = busy.get(game.id);
+  wrap.classList.toggle('hidden', !b);
+  if (!b) return;
+  document.getElementById('detail-progress-fill').style.width = `${b.pct * 100}%`;
+  let label = '';
+  if (b.phase === 'downloading' && b.total) {
+    label = `${fmtSize(b.pct * b.total)} of ${fmtSize(b.total)}`;
+    if (b.bps > 0) label += `, ${fmtSize(b.bps)}/s`;
   }
+  document.getElementById('detail-progress-label').textContent = label;
 }
 
 // --- DLC ---
@@ -957,166 +1007,182 @@ function partPreview(item, group) {
   return previews[group.stem] || null;
 }
 
+// Every button for one file, on the list and under the preview, shows the same state.
+function markDownload(asset, text, done) {
+  for (const b of document.querySelectorAll(`[data-asset-btn="${asset.id}"]`)) {
+    b.disabled = text !== null;
+    b.textContent = text === null ? b.dataset.label : text;
+    b.classList.toggle('downloaded', !!done);
+  }
+}
+
 async function downloadPart(asset) {
   const progressId = `file:${asset.id}`;
-  const buttons = () => document.querySelectorAll(`[data-asset-btn="${asset.id}"]`);
-  buttons().forEach((b) => { b.disabled = true; });
-  fileProgressHandlers.set(progressId, (pct) => {
-    buttons().forEach((b) => { b.textContent = `Downloading ${Math.round(pct * 100)}%`; });
-  });
+  if (fileProgressHandlers.has(progressId)) return;
+  markDownload(asset, 'Saving…');
+  fileProgressHandlers.set(progressId, (pct) => markDownload(asset, `${Math.round(pct * 100)}%`));
+  let saved = false;
   try {
-    const saved = await window.launcher.fileDownload({
+    saved = await window.launcher.fileDownload({
       url: asset.url,
       name: asset.name,
       size: asset.size,
       sha256: asset.sha256,
       progressId,
     });
-    buttons().forEach((b) => {
-      b.innerHTML = saved ? '&#x2713; Downloaded' : '&#x2193; Download';
-      b.disabled = !!saved;
-    });
   } catch (err) {
     showStatus(document.getElementById('files-status'), `Download failed: ${cleanError(err)}`, true);
-    buttons().forEach((b) => {
-      b.innerHTML = '&#x2193; Download';
-      b.disabled = false;
-    });
   } finally {
     fileProgressHandlers.delete(progressId);
+    markDownload(asset, saved ? 'Saved' : null, saved);
   }
 }
 
-// One aligned table of parts — used by both the Files page and the product
-// detail overlay, so the two can never drift apart.
-function buildPartsTable(item) {
-  const wrap = document.createElement('div');
-  wrap.className = 'parts-table';
-
-  if (!item.access) {
-    const locked = document.createElement('div');
-    locked.className = 'parts-locked';
-    if (filesData.loggedIn) {
-      locked.textContent = '🔒 No access — contact Veldboom Studios';
-    } else {
-      locked.append('🔒 These files are private.');
-      const btn = document.createElement('button');
-      btn.className = 'btn btn-primary btn-small';
-      btn.textContent = 'Sign in with GitHub';
-      btn.addEventListener('click', startLogin);
-      locked.appendChild(btn);
-    }
-    wrap.appendChild(locked);
-    return wrap;
+function downloadButton(asset, label, className, spoken) {
+  const btn = button(label, className, () => downloadPart(asset));
+  btn.dataset.assetBtn = asset.id;
+  btn.dataset.label = label;
+  btn.setAttribute('aria-label', `Download ${spoken} as ${fileExt(asset.name)}`);
+  if (fileProgressHandlers.has(`file:${asset.id}`)) {
+    btn.disabled = true;
+    btn.textContent = 'Saving…';
   }
+  return btn;
+}
 
-  if (!item.assets.length) {
-    const none = document.createElement('div');
-    none.className = 'parts-locked';
-    none.textContent = 'No files in the latest release.';
-    wrap.appendChild(none);
-    return wrap;
+const selectedPart = new Map(); // product id -> key of the part in the preview
+let previewThumbs = [];
+
+function lockedNote(item) {
+  const box = document.createElement('div');
+  box.className = 'parts-locked';
+  if (item.access) box.textContent = 'No files in the latest release.';
+  else if (filesData.loggedIn) box.textContent = 'You have no access to these files. Contact Veldboom Studios.';
+  else {
+    box.append('These files are private.', button('Sign in with GitHub', 'btn-primary btn-small', startLogin));
   }
+  return box;
+}
 
+// One large preview of the chosen part, with the full list beside it.
+function partBrowser(item) {
+  const groups = groupParts(item);
   const columns = formatColumns(item);
-  // Part name takes the slack; then the preview button, then one column per format.
-  const template = `1fr 84px ${columns.map(() => '128px').join(' ')}`;
+  const wrap = document.createElement('div');
+  wrap.className = 'part-browser';
+  wrap.innerHTML = `
+    <div class="part-preview">
+      <div class="part-stage"></div>
+      <h2></h2>
+      <p class="part-hint"></p>
+      <div class="part-downloads"></div>
+    </div>
+    <ul class="part-list"></ul>`;
+  const stage = wrap.querySelector('.part-stage');
+  const list = wrap.querySelector('.part-list');
+  let thumb = null;
 
-  const head = document.createElement('div');
-  head.className = 'parts-head';
-  head.style.gridTemplateColumns = template;
-  head.innerHTML = `<span>Part</span><span></span>${columns
-    .map(() => '<span class="col-format"></span>')
-    .join('')}`;
-  head.querySelectorAll('.col-format').forEach((el, i) => { el.textContent = columns[i]; });
-  wrap.appendChild(head);
-
-  for (const group of groupParts(item)) {
-    const row = document.createElement('div');
-    row.className = 'part-row';
-    row.style.gridTemplateColumns = template;
-    row.innerHTML = `
-      <div class="part-name">
-        <span class="part-label"></span>
-        <span class="part-file"></span>
-      </div>
-      <div class="part-view"></div>`;
+  const select = (group) => {
+    selectedPart.set(item.id, group.key);
     const label = partLabel(item, group);
-    row.querySelector('.part-label').textContent = label;
-    row.querySelector('.part-file').textContent = group.stem;
-
-    const previewUrl = partPreview(item, group);
-    const view = document.createElement('button');
-    view.className = 'btn btn-ghost btn-small btn-view';
-    view.innerHTML = '&#x1f441; View';
-    if (previewUrl) {
-      view.addEventListener('click', () => window.openPartPreview(previewUrl, label));
-    } else {
-      view.disabled = true;
-      view.title = 'No 3D preview for this part';
+    const url = partPreview(item, group);
+    wrap.querySelector('h2').textContent = label;
+    const hint = wrap.querySelector('.part-hint');
+    hint.textContent = url ? 'Drag to turn it around. ' : 'No 3D preview for this part.';
+    if (url) {
+      const enlarge = document.createElement('button');
+      enlarge.className = 'link-btn';
+      enlarge.textContent = 'Enlarge';
+      enlarge.addEventListener('click', () => window.openPartPreview(url, label));
+      hint.appendChild(enlarge);
     }
-    row.querySelector('.part-view').appendChild(view);
+    wrap
+      .querySelector('.part-downloads')
+      .replaceChildren(
+        ...columns
+          .filter((f) => group.formats.has(f))
+          .map((f, i) =>
+            downloadButton(group.formats.get(f), `Download ${f}`, i ? 'btn-ghost' : 'btn-primary', label)
+          )
+      );
+    for (const row of list.children) {
+      const on = row.dataset.part === group.key;
+      row.classList.toggle('selected', on);
+      row.querySelector('.part-pick').setAttribute('aria-pressed', String(on));
+    }
+    if (thumb) thumb.dispose();
+    stage.className = 'part-stage';
+    thumb = url ? mountThumb(stage, url, { speed: 0.25, drag: true }) : null;
+    previewThumbs = previewThumbs.filter((t) => t.item !== item.id);
+    if (thumb) previewThumbs.push({ item: item.id, thumb });
+  };
 
-    for (const format of columns) {
-      const cell = document.createElement('div');
+  for (const group of groups) {
+    const label = partLabel(item, group);
+    const row = document.createElement('li');
+    row.dataset.part = group.key;
+    row.innerHTML = '<button class="part-pick"><img alt="" /><span></span></button>';
+    row.querySelector('span').textContent = label;
+    const picture = (item.thumbs || {})[group.stem];
+    const img = row.querySelector('img');
+    img.addEventListener('error', () => img.classList.add('blank'));
+    if (picture) img.src = picture;
+    else img.classList.add('blank');
+    row.querySelector('.part-pick').addEventListener('click', () => select(group));
+    for (const f of columns) {
+      const asset = group.formats.get(f);
+      const cell = document.createElement('span');
       cell.className = 'part-format';
-      const asset = group.formats.get(format);
       if (asset) {
-        const dl = document.createElement('button');
-        dl.className = 'btn btn-primary btn-small btn-dl';
-        dl.dataset.assetBtn = asset.id;
-        dl.title = `Download ${asset.name}`;
-        dl.innerHTML = `&#x2193; ${asset.size ? fmtSize(asset.size) : format}`;
-        dl.addEventListener('click', () => downloadPart(asset));
-        cell.appendChild(dl);
-      } else {
-        cell.innerHTML = '<span class="part-missing">—</span>';
+        const size = asset.size ? `${f}, ${fmtFileSize(asset.size)}` : f;
+        cell.appendChild(downloadButton(asset, size, 'btn-text', label));
       }
       row.appendChild(cell);
     }
-
-    wrap.appendChild(row);
+    list.appendChild(row);
   }
+  select(groups.find((g) => g.key === selectedPart.get(item.id)) || groups[0]);
   return wrap;
+}
+
+function fmtFileSize(bytes) {
+  return bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : fmtSize(bytes);
 }
 
 function renderFiles() {
   const list = document.getElementById('files-list');
-  const empty = document.getElementById('files-empty');
+  for (const { thumb } of previewThumbs) thumb.dispose();
+  previewThumbs = [];
   list.innerHTML = '';
-  empty.classList.toggle('hidden', filesData.items.length > 0);
+  document.getElementById('files-empty').classList.toggle('hidden', filesData.items.length > 0);
 
   for (const item of filesData.items) {
     const panel = document.createElement('section');
     panel.className = 'file-panel';
+    panel.dataset.product = item.id;
     panel.innerHTML = `
-      <header class="file-panel-head">
-        <div class="file-meta">
-          <div class="file-title"></div>
-          <div class="file-desc"></div>
-        </div>
-        <div class="file-tags"></div>
+      <header class="file-head">
+        <div><h2></h2><p></p></div>
+        <span class="file-meta"></span>
       </header>`;
-    panel.querySelector('.file-title').textContent = item.title;
-    panel.querySelector('.file-desc').textContent = item.description || '';
-
-    const tags = panel.querySelector('.file-tags');
-    const tag = (text) => {
-      const el = document.createElement('span');
-      el.className = 'file-tag';
-      el.textContent = text;
-      tags.appendChild(el);
-    };
-    if (item.version) tag(`v${item.version}`);
-    if (item.access && item.assets.length) {
-      const count = groupParts(item).length;
-      tag(`${count} part${count === 1 ? '' : 's'}`);
-      tag(formatColumns(item).join(' / '));
-    }
-    if (item.downloads) tag(fmtDownloads(item.downloads, 'file download'));
-
-    panel.appendChild(buildPartsTable(item));
+    panel.querySelector('h2').textContent = item.title;
+    panel.querySelector('p').textContent = tagline(item);
+    panel.querySelector('.file-meta').textContent = [
+      item.version && `Version ${item.version}`,
+      fmtDownloads(item.downloads, 'file download'),
+    ]
+      .filter(Boolean)
+      .join(', ');
     list.appendChild(panel);
+    panel.appendChild(item.access && item.assets.length ? partBrowser(item) : lockedNote(item));
+
+    const strip = document.createElement('div');
+    strip.className = 'media-strip';
+    if (fillMediaStrip(strip, item.media)) {
+      const title = document.createElement('h3');
+      title.textContent = 'Watch';
+      panel.append(title, strip);
+    }
   }
 }
 
@@ -1145,7 +1211,17 @@ window.launcher.onProgress(({ id, phase, pct, total, bps }) => {
   if (phase === 'done') {
     busy.delete(id);
   } else {
+    const before = busy.get(id);
     busy.set(id, { phase, pct, total, bps });
+    const game = games.find((g) => g.id === id);
+    if (game && before && before.phase === phase) {
+      updateProgress(game);
+      if (selectedId === id) {
+        renderDetailProgress(game);
+        document.querySelector('#detail-actions .btn').textContent = progressText(busy.get(id));
+      }
+      return;
+    }
   }
   renderGrid();
   if (selectedId === id) renderDetail();
@@ -1166,9 +1242,16 @@ document.getElementById('refresh-btn').addEventListener('click', () => {
   loadHub();
 });
 document.getElementById('files-refresh-btn').addEventListener('click', () => loadFiles({ force: true }));
-document.getElementById('detail-close').addEventListener('click', closeDetail);
-overlay.addEventListener('click', (e) => {
-  if (e.target === overlay) closeDetail();
+document.getElementById('detail-back').addEventListener('click', closeDetail);
+
+// Escape closes the window on top, or else goes back from a game to where you came from.
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  const open = [...document.querySelectorAll('.overlay:not(.hidden)')].pop();
+  if (open) {
+    const close = open.querySelector('.detail-close, #video-close');
+    if (close) close.click();
+  } else if (currentView === 'game') closeDetail();
 });
 
 window.launcher.version().then((v) => {
@@ -1208,11 +1291,15 @@ updateRestartBtn.addEventListener('click', () => {
   window.launcher.updaterInstall();
 });
 
-window.launcher.authStatus().then((u) => {
-  user = u;
+// Wait for hub.js, videos.js and viewer.js: a catalog that is already on disk can arrive
+// before they have run, and the pages they build need it.
+document.addEventListener('DOMContentLoaded', () => {
+  window.launcher.authStatus().then((u) => {
+    user = u;
+    renderUser();
+    renderGrid();
+  });
   renderUser();
+  loadGames();
+  loadFiles(); // products are part of the library, so load them at start
 });
-
-renderUser();
-loadGames();
-loadFiles(); // products are part of the library, so load them at start

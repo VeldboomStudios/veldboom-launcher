@@ -12,19 +12,19 @@
   <div id="app">
     <aside class="sidebar">
       <div class="brand">
-        <div class="brand-mark"><img src="assets/logo.png" alt="Veldboom Studios" /></div>
-        <div class="brand-name">VELDBOOM<span>STUDIOS</span></div>
+        <div class="brand-mark"><img src="assets/logo.png" alt="" /></div>
+        <div class="brand-name">Veldboom<br />Studios</div>
       </div>
       <nav>
-        <button class="nav-item active" data-view="library">Library</button>
-        <button class="nav-item" data-view="updates">Updates <span id="updates-count" class="nav-count hidden"></span></button>
-        <button class="nav-item hidden" data-view="projects" id="nav-projects">Projects</button>
-        <button class="nav-item" data-view="videos">Videos</button>
-        <button class="nav-item" data-view="files">Files</button>
+        <button class="nav-item active" data-view="library"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>Library</button>
+        <button class="nav-item" data-view="updates"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 10h16M4 15h10M4 20h10"/></svg>Updates <span id="updates-count" class="nav-count hidden"></span></button>
+        <button class="nav-item hidden" data-view="projects" id="nav-projects"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V9l8-5 8 5v11zM9 20v-6h6v6"/></svg>Projects</button>
+        <button class="nav-item" data-view="videos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM10 9l5 3-5 3z"/></svg>Videos</button>
+        <button class="nav-item" data-view="files"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/></svg>Files</button>
       </nav>
       <div class="sidebar-footer">
         <div id="user-box" class="user-box">
-          <button id="signin-btn" class="btn btn-primary btn-block">Sign in with GitHub</button>
+          <button id="signin-btn" class="btn btn-ghost btn-block">Sign in with GitHub</button>
         </div>
         <div id="social-links" class="social-links"></div>
         <div class="sidebar-links">
@@ -36,23 +36,53 @@
     </aside>
 
     <main class="content">
+      <div id="status-message" class="status-message hidden" role="status"></div>
+
       <section id="view-library">
-        <header class="topbar">
-          <h1>Library</h1>
-          <button id="refresh-btn" class="btn btn-ghost" title="Refresh catalog">&#x21bb; Refresh</button>
+        <h1 class="sr-only">Library</h1>
+        <div id="featured" class="featured hidden"></div>
+        <header class="topbar topbar-small">
+          <h2>Your library</h2>
+          <button id="refresh-btn" class="link-btn">Refresh</button>
         </header>
-        <div id="status-message" class="status-message hidden"></div>
-        <div id="news-hero" class="news-hero hidden"></div>
         <div id="game-grid" class="game-grid"></div>
         <div id="empty-state" class="empty-state hidden">
-          <p>No games yet — new releases will show up here automatically.</p>
+          <p>No games yet. New releases will show up here automatically.</p>
+        </div>
+      </section>
+
+      <section id="view-game" class="hidden">
+        <button id="detail-back" class="back-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5M11 5l-7 7 7 7"/></svg><span id="detail-back-label">Library</span></button>
+        <div class="game-page">
+          <div class="game-hero"><img id="detail-hero" alt="" /></div>
+          <div class="game-side">
+            <h1 id="detail-title"></h1>
+            <div id="detail-progress" class="progress hidden">
+              <div class="progress-bar"><div id="detail-progress-fill" class="progress-fill"></div></div>
+              <span id="detail-progress-label"></span>
+            </div>
+            <div class="detail-actions" id="detail-actions"></div>
+            <dl id="detail-facts" class="facts"></dl>
+            <div id="detail-links" class="text-links"></div>
+          </div>
+          <div class="game-text">
+            <p id="detail-desc" class="lead"></p>
+            <div id="detail-dlc" class="hidden">
+              <h2>Add-ons</h2>
+              <div id="dlc-list"></div>
+            </div>
+            <div id="detail-notes" class="hidden">
+              <h2 id="detail-notes-title">What's new</h2>
+              <p id="detail-notes-body" class="notes"></p>
+            </div>
+          </div>
         </div>
       </section>
 
       <section id="view-updates" class="hidden">
         <header class="topbar">
           <h1>Updates</h1>
-          <button id="updates-refresh-btn" class="btn btn-ghost">&#x21bb; Refresh</button>
+          <button id="updates-refresh-btn" class="link-btn">Refresh</button>
         </header>
         <div id="updates-status" class="status-message hidden"></div>
         <div id="updates-filter" class="hub-filter"></div>
@@ -65,24 +95,27 @@
       </section>
 
       <section id="view-project" class="hidden">
-        <button id="project-back" class="btn btn-ghost btn-small">&larr; All projects</button>
+        <button id="project-back" class="back-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5M11 5l-7 7 7 7"/></svg>Projects</button>
         <div id="project-page"></div>
       </section>
 
       <section id="view-videos" class="hidden">
         <header class="topbar">
           <h1>Videos</h1>
-          <button id="videos-refresh-btn" class="btn btn-ghost">&#x21bb; Refresh</button>
+          <button id="videos-refresh-btn" class="link-btn">Refresh</button>
         </header>
         <div id="videos-status" class="status-message hidden"></div>
-        <div id="videos-stage" class="videos-stage hidden"></div>
+        <div class="videos-top">
+          <div id="videos-stage" class="videos-stage hidden"></div>
+          <div id="videos-queue" class="videos-queue"></div>
+        </div>
         <div id="videos-lists"></div>
       </section>
 
       <section id="view-files" class="hidden">
         <header class="topbar">
           <h1>Files</h1>
-          <button id="files-refresh-btn" class="btn btn-ghost">&#x21bb; Refresh</button>
+          <button id="files-refresh-btn" class="link-btn">Refresh</button>
         </header>
         <div id="files-status" class="status-message hidden"></div>
         <div id="files-list" class="files-list"></div>
@@ -91,32 +124,6 @@
         </div>
       </section>
     </main>
-  </div>
-
-  <div id="detail-overlay" class="overlay hidden">
-    <div class="detail-card">
-      <button id="detail-close" class="detail-close">&times;</button>
-      <div class="detail-hero" id="detail-hero"></div>
-      <div class="detail-body">
-        <h2 id="detail-title"></h2>
-        <p id="detail-version" class="detail-version"></p>
-        <p id="detail-desc"></p>
-        <p id="detail-playtime" class="detail-playtime hidden"></p>
-        <div id="detail-progress" class="progress hidden">
-          <div class="progress-bar"><div id="detail-progress-fill" class="progress-fill"></div></div>
-          <span id="detail-progress-label"></span>
-        </div>
-        <div class="detail-actions" id="detail-actions"></div>
-        <div id="detail-notes" class="detail-notes hidden">
-          <h3 id="detail-notes-title">What's new</h3>
-          <pre id="detail-notes-body"></pre>
-        </div>
-        <div id="detail-dlc" class="detail-dlc hidden">
-          <h3>Add-ons</h3>
-          <div id="dlc-list"></div>
-        </div>
-      </div>
-    </div>
   </div>
 
   <div id="post-overlay" class="overlay hidden">
@@ -143,23 +150,6 @@
     </div>
   </div>
 
-  <div id="product-overlay" class="overlay hidden">
-    <div class="detail-card product-detail">
-      <button id="product-close" class="detail-close">&times;</button>
-      <div class="detail-hero product-hero" id="product-hero"></div>
-      <div class="detail-body">
-        <h2 id="product-title"></h2>
-        <p id="product-meta" class="detail-version"></p>
-        <p id="product-desc"></p>
-        <div id="product-media" class="product-media hidden">
-          <h3>Watch</h3>
-          <div id="product-media-list" class="media-strip"></div>
-        </div>
-        <div id="product-parts" class="product-parts"></div>
-      </div>
-    </div>
-  </div>
-
   <div id="update-banner" class="update-banner hidden">
     <div class="update-banner-text">
       <span id="update-banner-label">Update available</span>
@@ -170,7 +160,7 @@
 
   <div id="viewer-overlay" class="overlay hidden">
     <div class="detail-card viewer-card">
-      <button id="viewer-close" class="detail-close">&times;</button>
+      <button id="viewer-close" class="detail-close" aria-label="Close">&times;</button>
       <div class="viewer-header">
         <h2 id="viewer-title">3D preview</h2>
         <span class="viewer-hint">Drag to rotate · Scroll to zoom</span>
@@ -183,7 +173,7 @@
 
   <div id="login-overlay" class="overlay hidden">
     <div class="detail-card login-card">
-      <button id="login-close" class="detail-close">&times;</button>
+      <button id="login-close" class="detail-close" aria-label="Close">&times;</button>
 
       <div class="detail-body" id="login-consent">
         <h2>Sign in with GitHub</h2>
@@ -219,7 +209,7 @@
 
   <div id="privacy-overlay" class="overlay hidden">
     <div class="detail-card privacy-card">
-      <button id="privacy-close" class="detail-close">&times;</button>
+      <button id="privacy-close" class="detail-close" aria-label="Close">&times;</button>
       <div class="detail-body">
         <h2>Privacy &amp; your data</h2>
         <p class="login-hint">
@@ -257,7 +247,7 @@
 
   <div id="feedback-overlay" class="overlay hidden">
     <div class="detail-card privacy-card">
-      <button id="feedback-close" class="detail-close">&times;</button>
+      <button id="feedback-close" class="detail-close" aria-label="Close">&times;</button>
       <div class="detail-body">
         <h2>Send feedback</h2>
         <p class="login-hint">
@@ -266,7 +256,7 @@
         </p>
         <textarea id="feedback-text" rows="6" style="width:100%; resize:vertical;"
           placeholder="What works, what breaks, what you wish the launcher or a game did..."></textarea>
-        <input id="feedback-contact" type="text" style="width:100%; margin-top:8px;"
+        <input id="feedback-contact" type="text" style="width:100%; margin:8px 0 14px;"
           placeholder="Email or Discord (optional)" />
         <div class="detail-actions">
           <button id="feedback-send" class="btn btn-primary">Send</button>

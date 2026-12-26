@@ -24,7 +24,24 @@ jobs:
       - name: Run tests
         run: npm test
 
-      - name: Build and publish installer
+      # The installer and its helper files upload at the same time, and each used to make its
+      # own release when there was none yet. They all go into this draft instead, which only
+      # becomes visible to players once everything is in it.
+      - name: Prepare a draft release
+        shell: bash
+        run: gh release view "$TAG" || gh release create "$TAG" --draft --verify-tag --title "${TAG#v}" --notes ""
+        env:
+          TAG: ${{ github.ref_name }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and upload installer
         run: npx electron-builder --win --publish always
         env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish the release
+        shell: bash
+        run: gh release edit "$TAG" --draft=false --latest
+        env:
+          TAG: ${{ github.ref_name }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -45,8 +45,10 @@ test('the channel links are complete', () => {
 });
 
 test('pictures hosted in this repository exist', () => {
-  for (const { image, id } of [...news, ...projects, ...games]) {
-    if (!image || !image.startsWith(RAW)) continue;
-    assert.ok(fs.existsSync(path.join(root, image.slice(RAW.length))), `${id}: ${image}`);
+  for (const { image, thumbs, id } of [...news, ...projects, ...games, ...files]) {
+    for (const url of [image, ...Object.values(thumbs || {})]) {
+      if (!url || !url.startsWith(RAW)) continue;
+      assert.ok(fs.existsSync(path.join(root, url.slice(RAW.length))), `${id}: ${url}`);
+    }
   }
 });

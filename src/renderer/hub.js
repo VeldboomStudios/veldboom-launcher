@@ -80,13 +80,13 @@ function updateCard(post) {
   const project = projectOf(post);
   if (project) meta.appendChild(el('span', 'update-project', project.title));
   if (post.date) meta.appendChild(el('span', '', fmtDay(post.date)));
-  if (fresh.has(postKey(post))) meta.appendChild(el('span', 'update-new', 'New'));
   text.append(
     meta,
     el('span', 'update-title', post.title),
     el('span', 'update-excerpt', post.body)
   );
   card.append(shot, text);
+  if (fresh.has(postKey(post))) card.appendChild(el('span', 'update-new', 'New'));
   card.addEventListener('click', () => openPost(post));
   return card;
 }
@@ -175,25 +175,57 @@ document.getElementById('post-close').addEventListener('click', closePost);
 postOverlay.addEventListener('click', (e) => {
   if (e.target === postOverlay) closePost();
 });
-document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') closePost();
-});
 
 // --- Projects ---
+
+// The project at the top of games.json gets the wide panel, with its road so far.
+function projectLead(p) {
+  const box = el('section', 'project-first');
+  const top = el('div', 'project-first-top');
+  const cover = el('div', 'project-cover');
+  setImage(cover, p.image);
+  const side = el('div', 'project-first-side');
+  if (p.stage) side.appendChild(el('span', 'project-stage', p.stage));
+  side.append(el('h2', '', p.title), el('p', '', p.summary));
+  const actions = el('div', 'project-links');
+  const more = el('button', 'btn btn-primary', 'Follow the build');
+  more.addEventListener('click', () => openProject(p.id));
+  actions.appendChild(more);
+  const game = games.find((g) => (p.games || []).includes(g.id));
+  if (game) {
+    const btn = el('button', 'btn btn-ghost', game.title);
+    btn.addEventListener('click', () => openDetail(game.id));
+    actions.appendChild(btn);
+  }
+  side.appendChild(actions);
+  top.append(cover, side);
+  box.appendChild(top);
+  const steps = (p.milestones || []).slice(-5);
+  if (steps.length) {
+    const line = el('ol', 'timeline');
+    for (const m of steps) {
+      const li = el('li');
+      li.append(el('span', '', fmtDay(m.date)), el('strong', '', m.title));
+      line.appendChild(li);
+    }
+    box.appendChild(line);
+  }
+  return box;
+}
 
 function renderProjects() {
   document.getElementById('nav-projects').classList.toggle('hidden', !hub.projects.length);
   const list = document.getElementById('projects-list');
   list.innerHTML = '';
-  for (const p of hub.projects) {
+  const [first, ...others] = hub.projects;
+  if (first) list.appendChild(projectLead(first));
+  for (const p of others) {
     const card = el('button', 'project-card');
     const cover = el('span', 'project-cover');
     setImage(cover, p.image);
     const info = el('span', 'project-info');
-    const head = el('span', 'project-head');
-    head.appendChild(el('span', 'project-title', p.title));
-    if (p.stage) head.appendChild(el('span', 'project-stage', p.stage));
-    info.append(head, el('span', 'project-summary', p.summary));
+    if (p.stage) info.appendChild(el('span', 'project-stage', p.stage));
+    info.append(el('span', 'project-title', p.title), el('span', 'project-summary', p.summary));
     const latest = hub.news.find((n) => n.project === p.id);
     if (latest) info.appendChild(el('span', 'project-latest', `Last update ${fmtDay(latest.date)}`));
     card.append(cover, info);
@@ -206,6 +238,7 @@ let openProjectId = null;
 
 // The library loads on its own, so a project page opened early fills in its titles later.
 function refreshProject() {
+  renderProjects();
   if (openProjectId) renderProject();
 }
 
@@ -224,8 +257,8 @@ function renderProject() {
   const cover = el('div', 'project-banner');
   setImage(cover, p.image);
   const head = el('div', 'project-page-head');
-  head.appendChild(el('h1', '', p.title));
   if (p.stage) head.appendChild(el('span', 'project-stage', p.stage));
+  head.appendChild(el('h1', '', p.title));
   page.append(cover, head, el('p', 'project-lead', p.summary));
 
   const section = (title) => {
@@ -313,7 +346,8 @@ async function loadHub(opts) {
     )
     .map(({ post }) => post);
   if (!readSeen() && hub.news.length) markAllSeen();
-  renderNewsHero(hub.news);
+  renderGrid(); // the banner in the library follows the newest release
+  if (selectedId) renderDetail();
   renderProjects();
   renderSocial();
   // Someone reading the Updates page sees new posts arrive there; elsewhere the badge counts.
