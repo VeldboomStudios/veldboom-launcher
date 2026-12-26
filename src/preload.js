@@ -10,7 +10,7 @@ contextBridge.exposeInMainWorld('launcher', {
   playMedia: (data) => ipcRenderer.invoke('media:play', data),
   onProgress: (cb) => ipcRenderer.on('game:progress', (_e, data) => cb(data)),
   onRunning: (cb) => ipcRenderer.on('game:running', (_e, data) => cb(data)),
-  listNews: (opts) => ipcRenderer.invoke('news:list', opts),
+  listHub: (opts) => ipcRenderer.invoke('hub:list', opts),
 
   authStart: () => ipcRenderer.invoke('auth:start'),
   authPoll: (data) => ipcRenderer.invoke('auth:poll', data),

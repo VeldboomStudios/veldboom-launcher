@@ -13,14 +13,23 @@ const loginOverlay = document.getElementById('login-overlay');
 
 // --- View switching ---
 
+const VIEWS = ['library', 'updates', 'projects', 'project', 'files'];
+
+function showView(view) {
+  // A single project belongs to the Projects page, so that stays marked in the sidebar.
+  const nav = view === 'project' ? 'projects' : view;
+  document
+    .querySelectorAll('.nav-item')
+    .forEach((b) => b.classList.toggle('active', b.dataset.view === nav));
+  for (const v of VIEWS) document.getElementById(`view-${v}`).classList.toggle('hidden', v !== view);
+  document.querySelector('.content').scrollTop = 0;
+}
+
 document.querySelectorAll('.nav-item').forEach((btn) => {
   btn.addEventListener('click', () => {
-    document.querySelectorAll('.nav-item').forEach((b) => b.classList.remove('active'));
-    btn.classList.add('active');
-    const view = btn.dataset.view;
-    document.getElementById('view-library').classList.toggle('hidden', view !== 'library');
-    document.getElementById('view-files').classList.toggle('hidden', view !== 'files');
-    if (view === 'files') loadFiles();
+    showView(btn.dataset.view);
+    if (btn.dataset.view === 'files') loadFiles();
+    if (btn.dataset.view === 'updates') openUpdates();
   });
 });
 
@@ -284,6 +293,7 @@ document.getElementById('privacy-delete-btn').addEventListener('click', async ()
   btn.textContent = 'Deleting…';
   try {
     const { removed } = await window.launcher.privacyDeleteData();
+    localStorage.clear(); // which updates were read
     user = null;
     renderUser();
     statusEl.textContent = removed.length
@@ -375,36 +385,31 @@ function badgeFor(game) {
 
 // --- News hero (manifest-driven — post news by editing games.json on GitHub) ---
 
-async function loadNews(opts) {
+function renderNewsHero(news) {
   const hero = document.getElementById('news-hero');
-  try {
-    const news = await window.launcher.listNews(opts);
-    if (!news.length) { hero.classList.add('hidden'); return; }
-    const n = news[0];
-    hero.classList.remove('hidden');
-    hero.style.backgroundImage = n.image ? `url('${n.image}')` : '';
-    hero.innerHTML = `
-      <div class="news-scrim"></div>
-      <div class="news-content">
-        <div class="news-kicker">News</div>
-        <div class="news-title"></div>
-        <div class="news-body"></div>
-        ${n.url ? '<button class="btn btn-primary btn-small" id="news-more">Read more</button>' : ''}
-      </div>
-      ${news.length > 1 ? `<div class="news-chips">${news.slice(1, 4).map((m) => `<div class="news-chip" title=""></div>`).join('')}</div>` : ''}`;
-    hero.querySelector('.news-title').textContent = n.title || '';
-    hero.querySelector('.news-body').textContent = n.body || '';
-    const chips = hero.querySelectorAll('.news-chip');
-    news.slice(1, 4).forEach((m, i) => {
-      if (chips[i]) {
-        chips[i].textContent = m.title || '';
-        if (m.url) chips[i].addEventListener('click', () => window.launcher.openExternal(m.url));
-      }
-    });
-    const more = hero.querySelector('#news-more');
-    if (more) more.addEventListener('click', () => window.launcher.openExternal(n.url));
-  } catch {
-    hero.classList.add('hidden');
+  if (!news.length) { hero.classList.add('hidden'); return; }
+  const n = news[0];
+  const image = postImage(n);
+  hero.classList.remove('hidden');
+  hero.style.backgroundImage = image ? `url('${image}')` : '';
+  hero.innerHTML = `
+    <div class="news-scrim"></div>
+    <div class="news-content">
+      <div class="news-kicker">News</div>
+      <div class="news-title"></div>
+      <div class="news-body"></div>
+      <button class="btn btn-primary btn-small" id="news-more">Read more</button>
+    </div>
+    <div class="news-chips"></div>`;
+  hero.querySelector('.news-title').textContent = n.title || '';
+  hero.querySelector('.news-body').textContent = n.body || '';
+  hero.querySelector('#news-more').addEventListener('click', () => openPost(n));
+  for (const m of news.slice(1, 4)) {
+    const chip = document.createElement('button');
+    chip.className = 'news-chip';
+    chip.textContent = m.title || '';
+    chip.addEventListener('click', () => openPost(m));
+    hero.querySelector('.news-chips').appendChild(chip);
   }
 }
 
@@ -526,19 +531,15 @@ function mediaThumb(item) {
   return null;
 }
 
-function renderMedia(item) {
-  const wrap = document.getElementById('product-media');
-  const list = document.getElementById('product-media-list');
+// Fills `list` with video and post cards; returns how many there are to show.
+function fillMediaStrip(list, entries) {
   list.innerHTML = '';
 
   // An entry with no link yet (e.g. a post whose URL we don't have) is skipped
   // rather than rendered as a dead card.
-  const media = (item.media || []).filter(
+  const media = (entries || []).filter(
     (m) => (m.type === 'youtube' && m.id) || (m.type !== 'youtube' && m.url)
   );
-  wrap.classList.toggle('hidden', media.length === 0);
-  if (!media.length) return;
-
   for (const entry of media) {
     const card = document.createElement('button');
     card.className = `media-card media-${entry.type}`;
@@ -570,6 +571,12 @@ function renderMedia(item) {
 
     list.appendChild(card);
   }
+  return media.length;
+}
+
+function renderMedia(item) {
+  const count = fillMediaStrip(document.getElementById('product-media-list'), item.media);
+  document.getElementById('product-media').classList.toggle('hidden', count === 0);
 }
 
 function clearMediaSelection() {
@@ -862,6 +869,7 @@ async function loadGames(opts) {
       statusMessage.classList.add('hidden');
     }
     renderGrid();
+    refreshProject();
     if (selectedId) renderDetail();
   } catch (err) {
     showStatus(
@@ -1121,6 +1129,7 @@ async function loadFiles(opts) {
     filesData = await window.launcher.filesList(opts);
     renderFiles();
     renderGrid(); // products show up in the library too
+    refreshProject();
   } catch (err) {
     showStatus(document.getElementById('files-status'), 'Could not load files list.', true);
   }
@@ -1155,7 +1164,7 @@ window.launcher.onRunning(({ id, running: isRunning }) => {
 
 document.getElementById('refresh-btn').addEventListener('click', () => {
   loadGames({ force: true });
-  loadNews();
+  loadHub();
 });
 document.getElementById('files-refresh-btn').addEventListener('click', () => loadFiles({ force: true }));
 document.getElementById('detail-close').addEventListener('click', closeDetail);
@@ -1207,5 +1216,4 @@ window.launcher.authStatus().then((u) => {
 
 renderUser();
 loadGames();
-loadNews();
 loadFiles(); // products are part of the library, so load them at start

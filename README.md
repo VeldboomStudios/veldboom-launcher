@@ -39,6 +39,33 @@ Edit `games.json` on `main` and push:
 - `image`: portrait cover (3:4 looks best). Host it in the game repo and use the raw URL.
 - `exe`: the executable filename inside the zip.
 
+## Posting an update
+
+The **Updates** and **Projects** pages, and the banner in the library, also come from `games.json` on `main`. A push there reaches every launcher at its next start, or within half an hour while it is open. Players see a badge next to **Updates** until they have opened the page.
+
+Add an update at the **top** of `news`:
+
+```json
+{
+  "id": "vs-lens-first-panel",
+  "date": "2027-01-15",
+  "project": "vs-lens",
+  "title": "The first body panel is on the car",
+  "body": "The full text. It opens inside the launcher.",
+  "image": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/main/assets/panel.jpg",
+  "url": "https://www.youtube.com/watch?v=..."
+}
+```
+
+- `id`: unique, and never changed afterwards, or players see the update as new again.
+- `project`: the `id` of an entry in `projects`. Leave it out for studio news.
+- `image`: optional; without one the project's picture is used.
+- `url`: optional; adds an **Open in browser** button. A release link of a game the player can't access is hidden.
+
+An entry in `projects` describes where a project stands: `title`, `summary`, `image`, `stage` (a short label), `now`, an optional `next`, `milestones` (oldest first, dated `2026-06` or `2026-06-15`), `media` (videos), `links`, and the ids of the `games` and `files` that belong to it. Launchers before 1.10 ignore `projects` and show the top update only.
+
+`npm test` checks the file for missing fields, unknown ids and missing pictures. Everything in it is public.
+
 ## Releasing a launcher update
 
 ```

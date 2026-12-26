@@ -3,58 +3,252 @@
   "githubClientId": "Ov23li6jruARbX2fJaNC",
   "news": [
     {
+      "id": "bijlmer-grand-prix-0.1.0",
+      "date": "2026-12-26",
+      "project": "bijlmer-twin",
       "title": "Bijlmer Grand Prix 0.1.0 — three circuits through the Bijlmer",
       "body": "New in the launcher: Bijlmer Grand Prix. Race the VS Lens against five AI drivers on three circuits in Amsterdam Zuidoost, rebuilt from the digital twin: around Geldershoofd and Gravestein, over the paths of the Nelson Mandela park along the water, and under the metro past Kraaiennest station. Tyre walls, barriers and kerbs line every lap, and your best laps are kept per track. Keyboard or controller, Dutch or English. The game picks graphics settings for your computer at the first start.",
       "image": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/main/assets/bijlmer-grand-prix-hero.jpg",
       "url": "https://github.com/VeldboomStudios/bijlmer-grand-prix-releases/releases/tag/v0.1.0"
     },
     {
+      "id": "filappartement-0.1.0",
+      "date": "2026-10-27",
+      "project": "bijlmer-twin",
       "title": "FILA(pparte)MENT 0.1.0 — the Bijlmer twin, now with a race",
       "body": "New in the launcher: FILA(pparte)MENT, the digital twin of Geldershoofd and Gravestein, two 1972 honeycomb flats in the Bijlmermeer. In free explore you work the twin yourself: layers on and off, every storey apart, a floor isolated or the building cut open, a walk in through entrance C and a lift ride to the top floor, the sun at any moment of the day. The Gliphoeve Grand Prix turns the streets around both flats into a 799 m circuit: the VS Lens against AI drivers on a racing line, keyboard or controller.",
       "image": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/main/assets/filappartement-hero.jpg",
       "url": "https://github.com/VeldboomStudios/filappartement-releases/releases/tag/v0.1.0"
     },
     {
+      "id": "godspeed-0.4.0",
+      "date": "2026-10-09",
+      "project": "godspeed",
       "title": "GODSpeed 0.4.0 — Year Zero: the harbour, the town plan and the first farms",
       "body": "A new game now starts at the helm of a car ferry: run her up on the beach, lower the ramp and drive the excavator ashore. Clear the landing beach with the machines (stakes and a progress card show what is left), then place the harbour, where a supply ferry docks with what you order. At the harbour's map table you paint zones that crews build, draw streets, rank water sources and draw farm sections from six systems, aeroponic towers to food forest, terraced on steep ground. The island eats every day, and newcomers come when there is food to spare. New Game and Continue now go to a loading screen, and the on-screen prompts that were invisible in released builds since 0.3.0 show again.",
       "image": "",
       "url": "https://github.com/VeldboomStudios/godspeed-releases/releases/tag/v0.4.0"
     },
     {
+      "id": "godspeed-0.3.4",
+      "date": "2026-08-26",
+      "project": "godspeed",
       "title": "GODSpeed 0.3.4 — your graphics settings back",
       "body": "Since 0.3.0 the first-boot hardware check read an unbenchmarked GPU score as a weak GPU and put every machine on the low-spec floor — Low settings, 60% resolution, no Lumen — desktops with a real graphics card included. 0.3.4 reads the real benchmark, re-detects once on your next launch and hands you the levels your hardware earns. Snapdragon laptops keep the 0.3.3 floor. The VS Lens spec room now carries an overhead softbox so the car stays lit when Lumen is off.",
       "image": "",
       "url": "https://github.com/VeldboomStudios/godspeed-releases/releases/tag/v0.3.4"
     },
     {
+      "id": "vslens-configurator-1.1.0",
+      "date": "2026-08-26",
+      "project": "vs-lens",
       "title": "VS Lens Configurator 1.1.0 — runs on the laptop",
       "body": "The showroom now fits the machine it opens on. Snapdragon X laptops get a tuned floor on first launch (Low, half resolution, no Lumen, 30 fps); desktops keep the benchmark's own levels and the F1 cycle. The factory hall is lit by Lumen bounce, so at Low it used to go black — an overhead softbox on the rig now switches on whenever Lumen is off. Also fixed: an unbenchmarked GPU score was read as a weak GPU. Indicative pricing — not final.",
       "image": "",
       "url": "https://github.com/VeldboomStudios/vslens-configurator/releases/tag/v1.1.0"
     },
     {
+      "id": "godspeed-0.3.3",
+      "date": "2026-08-26",
+      "project": "godspeed",
       "title": "GODSpeed 0.3.3 — runs on the laptop",
       "body": "Laptops with a Snapdragon X chip (Galaxy Book4 Edge and friends) are recognised on first launch and get a tuned floor: Low settings, half resolution upscaled, no Lumen, no virtual shadow maps, card hair, a tighter streaming ring and a 30 fps cap. The VS Lens configurator uses the same floor. Desktops are untouched. This build still runs through Windows' x64 emulation on those machines; a native ARM64 build is the next step.",
       "image": "",
       "url": "https://github.com/VeldboomStudios/godspeed-releases/releases/tag/v0.3.3"
     },
     {
+      "id": "godspeed-0.3.2",
+      "date": "2026-08-25",
+      "project": "godspeed",
       "title": "GODSpeed 0.3.2 — the wardrobe is yours",
       "body": "The mirror no longer swaps you for a stranger: LilGrio keeps his face, hair and beard, and the full customizable wardrobe is back on the card. Twelve face sliders shape Grio himself — nose, jaw, chin, cheekbones, lips, mouth, eyes, brow, ears — and are saved with your profile. He wakes up undressed every morning with his hair and colour remembered. The mirror has its own camera with a zoom that stays put, and hair colour presets. Animals that attack while you drive damage the car, not you, and shove it instead of climbing on the roof. VS Lens body panels shade smoothly again.",
       "image": "",
       "url": "https://github.com/VeldboomStudios/godspeed-releases/releases/tag/v0.3.2"
     },
     {
+      "id": "godspeed-0.3.1",
+      "date": "2026-08-23",
+      "project": "godspeed",
       "title": "GODSpeed 0.3.1 — Year Zero, hunting and farming",
       "body": "Land on an empty Eline in 2026 and build the island back up: New Island — Year Zero is its own save, twelve projects from the first camp to the print farm, a marker that shows you where to go next, and a Projects page in the Island Planner. The rifle works now (right mouse, crosshair, real hunting); the island's big animals hit back, you get knocked flat and come to at your bed. Guild farming: Three Sisters, legumes, compost and fences — and a maize monocrop that wears the soil down. Plus the wardrobe by body part, Time Attack pay, plots bought from the prompt, saved paint and story, gamepad main menu.",
       "image": "",
       "url": "https://github.com/VeldboomStudios/godspeed-releases/releases/tag/v0.3.1"
     },
     {
+      "id": "godspeed-first-build",
+      "date": "2026-07-15",
+      "project": "godspeed",
       "title": "GODSpeed — first playable build is here",
       "body": "The first working build of GODSpeed is live in the launcher. Race and explore the solarpunk island of Eline: drive Chaos-physics cars against AI rivals, watch cinematic replays, buy land and build a sea-to-fuel industry chain while the island city grows around you.",
       "image": "",
       "url": ""
+    }
+  ],
+  "projects": [
+    {
+      "id": "vs-lens",
+      "title": "VS Lens",
+      "summary": "A compact electric city car, designed, engineered and built in our own workshop in Amsterdam.",
+      "image": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/main/assets/vslens-prototype.jpg",
+      "stage": "Driving prototype",
+      "now": "Body panels, lighting and interior are in development, with 3D-printed tooling and scale models guiding every step toward the finished car.",
+      "milestones": [
+        {
+          "date": "2023-01-10",
+          "title": "It starts at OSCAM",
+          "text": "The build begins at OSCAM in Amsterdam Zuidoost. The micro car goes from an idea to a project with a workbench."
+        },
+        {
+          "date": "2023-05",
+          "title": "The Extra Mile",
+          "text": "The project moves to The Extra Mile. The car takes shape as a digital twin first: a 3D model to test, break and iterate on long before cutting material."
+        },
+        {
+          "date": "2025-08",
+          "title": "Our own store",
+          "text": "A workshop and showroom in one. That autumn the build is presented to the public at Museumnacht Amsterdam."
+        },
+        {
+          "date": "2026-04",
+          "title": "The new space",
+          "text": "The build moves into its current space, and the first rolling chassis, Sylvia, comes together: frame, steering, drivetrain."
+        },
+        {
+          "date": "2026-06",
+          "title": "First drive",
+          "text": "Sylvia drives under her own power with full steering."
+        }
+      ],
+      "media": [
+        {
+          "type": "youtube",
+          "id": "BiizWSPEepY",
+          "title": "I 3D Printed My Own Car… and It Actually Drives"
+        },
+        {
+          "type": "youtube",
+          "id": "IZoiTeI_e0o",
+          "title": "I 3D printed most of my car, the VS Lens, on a €450 Elegoo"
+        },
+        {
+          "type": "youtube",
+          "id": "QHsLMoyBgSQ",
+          "title": "6 versions of my micro car, then I let AI draw a new body"
+        },
+        {
+          "type": "youtube",
+          "id": "iuJ3K1PM4rw",
+          "title": "I simulated the 10,000 m² factory that will build my own car"
+        }
+      ],
+      "links": [
+        {
+          "label": "The full build story",
+          "url": "https://veldboomstudios.com/vs-lens/build"
+        }
+      ],
+      "games": [
+        "vslens-configurator"
+      ],
+      "files": []
+    },
+    {
+      "id": "godspeed",
+      "title": "GODSpeed",
+      "summary": "Race, build and grow on the solarpunk island of Eline.",
+      "image": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/main/assets/godspeed-terrace.jpg",
+      "stage": "In development",
+      "now": "Version 0.4.0 opens Year Zero: you land by ferry, place the harbour, draw the town plan and start the first farms.",
+      "milestones": [],
+      "media": [],
+      "links": [],
+      "games": [
+        "godspeed"
+      ],
+      "files": []
+    },
+    {
+      "id": "bijlmer-twin",
+      "title": "Bijlmer digital twin",
+      "summary": "Our own part of Amsterdam Zuidoost, rebuilt from open data: 3,375 buildings, with real sunlight and metros on the public timetable.",
+      "image": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/main/assets/filappartement-hero.jpg",
+      "stage": "Growing",
+      "now": "Two titles you can play come from the twin: FILA(pparte)MENT and Bijlmer Grand Prix.",
+      "milestones": [],
+      "media": [
+        {
+          "type": "youtube",
+          "id": "UWmst40qoSk",
+          "title": "A 4.8 km bike commute through the digital twin"
+        },
+        {
+          "type": "youtube",
+          "id": "fdepDiVhBKE",
+          "title": "A solar plan for the Bijlmer, roof by roof"
+        },
+        {
+          "type": "youtube",
+          "id": "3FqSD6NYIMo",
+          "title": "How people move around Ganzenhoef, simulated"
+        },
+        {
+          "type": "youtube",
+          "id": "d5q7EBnpvjM",
+          "title": "Amsterdam Zuidoost from 1976 to 2040"
+        }
+      ],
+      "links": [
+        {
+          "label": "About our digital twins",
+          "url": "https://veldboomstudios.com/services/digital-twins"
+        }
+      ],
+      "games": [
+        "filappartement",
+        "bijlmer-grand-prix"
+      ],
+      "files": []
+    },
+    {
+      "id": "de-veldboom",
+      "title": "De Veldboom",
+      "summary": "A vertical farming tower for growing food at home. Print it yourself with the free files.",
+      "image": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/main/assets/media/tower-instagram.jpg",
+      "stage": "Files available",
+      "now": "All parts are ready to print. The web shop for ready-made kits is a preview, so nothing is for sale yet.",
+      "milestones": [],
+      "media": [
+        {
+          "type": "youtube",
+          "id": "VNa64YbC-ds",
+          "title": "3D printing my own vertical farming tower"
+        },
+        {
+          "type": "youtube",
+          "id": "kcTUnxWFkTg",
+          "title": "My vertical farming render"
+        },
+        {
+          "type": "youtube",
+          "id": "V-bWa3_h43U",
+          "title": "The future of farming fits in your living room"
+        },
+        {
+          "type": "youtube",
+          "id": "IH_tON4NkcE",
+          "title": "The tower, in the shop"
+        }
+      ],
+      "links": [
+        {
+          "label": "De Veldboom website",
+          "url": "https://develdboom.nl/"
+        }
+      ],
+      "games": [],
+      "files": [
+        "veldboom-tower"
+      ]
     }
   ],
   "games": [

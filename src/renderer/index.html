@@ -5,6 +5,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' https: data:; style-src 'self' 'unsafe-inline'; connect-src 'self' https:" />
   <title>Veldboom Launcher</title>
   <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="hub.css" />
 </head>
 <body>
   <div id="app">
@@ -15,6 +16,8 @@
       </div>
       <nav>
         <button class="nav-item active" data-view="library">Library</button>
+        <button class="nav-item" data-view="updates">Updates <span id="updates-count" class="nav-count hidden"></span></button>
+        <button class="nav-item hidden" data-view="projects" id="nav-projects">Projects</button>
         <button class="nav-item" data-view="files">Files</button>
       </nav>
       <div class="sidebar-footer">
@@ -41,6 +44,26 @@
         <div id="empty-state" class="empty-state hidden">
           <p>No games yet — new releases will show up here automatically.</p>
         </div>
+      </section>
+
+      <section id="view-updates" class="hidden">
+        <header class="topbar">
+          <h1>Updates</h1>
+          <button id="updates-refresh-btn" class="btn btn-ghost">&#x21bb; Refresh</button>
+        </header>
+        <div id="updates-status" class="status-message hidden"></div>
+        <div id="updates-filter" class="hub-filter"></div>
+        <div id="updates-list" class="updates-list"></div>
+      </section>
+
+      <section id="view-projects" class="hidden">
+        <header class="topbar"><h1>Projects</h1></header>
+        <div id="projects-list" class="projects-list"></div>
+      </section>
+
+      <section id="view-project" class="hidden">
+        <button id="project-back" class="btn btn-ghost btn-small">&larr; All projects</button>
+        <div id="project-page"></div>
       </section>
 
       <section id="view-files" class="hidden">
@@ -79,6 +102,19 @@
           <h3>Add-ons</h3>
           <div id="dlc-list"></div>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="post-overlay" class="overlay hidden">
+    <div class="detail-card" role="dialog" aria-modal="true" aria-labelledby="post-title">
+      <button id="post-close" class="detail-close" aria-label="Close">&times;</button>
+      <div class="detail-hero" id="post-hero"></div>
+      <div class="detail-body">
+        <p id="post-meta" class="detail-version"></p>
+        <h2 id="post-title"></h2>
+        <p id="post-body" class="post-body"></p>
+        <div id="post-actions" class="detail-actions"></div>
       </div>
     </div>
   </div>
@@ -217,6 +253,7 @@
   </div>
 
   <script src="app.js"></script>
+  <script src="hub.js"></script>
   <script type="module" src="viewer.js"></script>
 </body>
 </html>

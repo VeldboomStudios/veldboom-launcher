@@ -783,9 +783,10 @@ ipcMain.handle('games:launch', async (_e, id) => {
   return true;
 });
 
-ipcMain.handle('news:list', async (_e, { force = false } = {}) => {
+// Everything the Updates and Projects pages show, from the same catalog as the games.
+ipcMain.handle('hub:list', async (_e, { force = false } = {}) => {
   const manifest = await getManifest({ force });
-  return manifest.news || [];
+  return { news: manifest.news || [], projects: manifest.projects || [] };
 });
 
 // --- DLC ---
