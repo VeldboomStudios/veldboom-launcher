@@ -8,7 +8,6 @@ const running = new Set(); // game ids with a live process
 const grid = document.getElementById('game-grid');
 const emptyState = document.getElementById('empty-state');
 const statusMessage = document.getElementById('status-message');
-const loginOverlay = document.getElementById('login-overlay');
 
 // --- View switching ---
 
@@ -52,110 +51,9 @@ function cleanError(err) {
   return String(err.message || err).replace(/^.*Error: /, '');
 }
 
-// --- Auth ---
-
-function renderUser() {
-  const box = document.getElementById('user-box');
-  if (user) {
-    box.innerHTML = `
-      <div class="user-row">
-        <img class="user-avatar" src="${user.avatar}" alt="" />
-        <div class="user-meta">
-          <div class="user-name"></div>
-          <button id="signout-btn" class="link-btn">Sign out</button>
-        </div>
-      </div>`;
-    box.querySelector('.user-name').textContent = user.name;
-    box.querySelector('#signout-btn').addEventListener('click', async () => {
-      await window.launcher.authLogout();
-      user = null;
-      renderUser();
-      loadGames();
-      loadFiles();
-    });
-  } else {
-    box.innerHTML = '<button id="signin-btn" class="btn btn-ghost btn-block">Sign in with GitHub</button>';
-    box.querySelector('#signin-btn').addEventListener('click', startLogin);
-  }
-}
-
-// Sign-in is two steps on purpose: the user sees what the grant actually covers before
-// anything is sent to GitHub, rather than discovering it on GitHub's own consent page.
-async function startLogin() {
-  const consentStep = document.getElementById('login-consent');
-  const codeStep = document.getElementById('login-code-step');
-  consentStep.classList.remove('hidden');
-  codeStep.classList.add('hidden');
-  loginOverlay.classList.remove('hidden');
-
-  const grantsEl = document.getElementById('consent-grants');
-  const cannotEl = document.getElementById('consent-cannot');
-  const cannotBlock = document.getElementById('consent-cannot-block');
-  const warningEl = document.getElementById('consent-warning');
-  grantsEl.textContent = '';
-  cannotEl.textContent = '';
-
-  const info = await window.launcher.privacyGrant();
-  for (const line of info.grants) {
-    const li = document.createElement('li');
-    li.textContent = line;
-    grantsEl.appendChild(li);
-  }
-  for (const line of info.cannot) {
-    const li = document.createElement('li');
-    li.textContent = line;
-    cannotEl.appendChild(li);
-  }
-  cannotBlock.classList.toggle('hidden', !info.cannot.length);
-  warningEl.textContent = info.warning || '';
-  warningEl.classList.toggle('hidden', !info.warning);
-}
-
-async function runDeviceFlow() {
-  const consentStep = document.getElementById('login-consent');
-  const codeStep = document.getElementById('login-code-step');
-  const codeEl = document.getElementById('login-code');
-  const statusEl = document.getElementById('login-status');
-  consentStep.classList.add('hidden');
-  codeStep.classList.remove('hidden');
-  codeEl.textContent = '····-····';
-  statusEl.textContent = 'Contacting GitHub…';
-  statusEl.style.color = '';
-  try {
-    const d = await window.launcher.authStart();
-    codeEl.textContent = d.userCode;
-    statusEl.textContent = 'Waiting for you to approve in the browser…';
-    try { await navigator.clipboard.writeText(d.userCode); } catch {}
-    user = await window.launcher.authPoll({ deviceCode: d.deviceCode, interval: d.interval });
-    loginOverlay.classList.add('hidden');
-    renderUser();
-    loadGames();
-    loadFiles();
-  } catch (err) {
-    statusEl.textContent = cleanError(err);
-    statusEl.style.color = '#ff6b6b';
-  }
-}
-
-document.getElementById('consent-continue').addEventListener('click', runDeviceFlow);
-document.getElementById('consent-cancel').addEventListener('click', () => {
-  loginOverlay.classList.add('hidden');
-});
-document.getElementById('consent-privacy-link').addEventListener('click', () => {
-  loginOverlay.classList.add('hidden');
-  openPrivacy();
-});
-
-document.getElementById('login-close').addEventListener('click', () => {
-  loginOverlay.classList.add('hidden');
-});
-
 // --- Privacy panel ---
 
 const privacyOverlay = document.getElementById('privacy-overlay');
-const POLICY_URL = 'https://github.com/VeldboomStudios/veldboom-launcher/blob/main/PRIVACY.md';
-const SECURITY_URL = 'https://github.com/VeldboomStudios/veldboom-launcher/blob/main/SECURITY.md';
-
 function formatBytes(n) {
   if (!n) return '0 MB';
   const mb = n / (1024 * 1024);
@@ -187,22 +85,30 @@ function renderPrivacy(s) {
   };
 
   const account = section('Account');
-  if (s.signedIn && s.account) {
-    row(account, 'Signed in as', `${s.account.name} (@${s.account.login})`);
-    row(
-      account,
-      'Sign-in type',
-      s.grant === 'github-app'
-        ? 'GitHub App — cannot touch your own repositories'
-        : 'Legacy OAuth App — grants the broad "repo" scope'
-    );
+  if (s.user) {
+    const { name, login, provider, account: a } = s.user;
+    const via = provider === 'google' ? 'Google' : 'GitHub';
+    row(account, 'Signed in as', `${name}${login ? ` (@${login})` : ''}, with ${via}`);
+    if (a) {
+      row(
+        account,
+        'On our server',
+        `Your ${via} account number, ${a.email ? `your email address (${a.email})` : 'your username'}, when you signed in, and your answers below`
+      );
+      row(
+        account,
+        'Terms of service',
+        a.terms.acceptedAt ? `Agreed on ${fmtDay(localDay(a.terms.acceptedAt))}` : 'Not agreed yet'
+      );
+      newsRow(account, s.user);
+    }
   } else {
-    row(account, 'Signed in', 'No — the launcher works signed out for public games');
+    row(account, 'Signed in', 'No. You need an account to download, not to play.');
   }
 
   const stored = section('Stored on this computer');
   const sl = s.storedLocally;
-  row(stored, 'Sign-in token', sl.tokenFile ? `Encrypted at ${sl.tokenFile}` : 'None stored');
+  row(stored, 'Sign-in', sl.tokenFile ? `Encrypted at ${sl.tokenFile}` : 'None stored');
   row(
     stored,
     'Installed games',
@@ -241,7 +147,7 @@ function renderPrivacy(s) {
   statsLi.appendChild(
     document.createTextNode(
       s.telemetry === true
-        ? 'ON — install/launch events, playtime, launcher version and country, under a random ID. Never your name, GitHub account, IP address or files. '
+        ? 'ON — install/launch events, playtime, launcher version and country, under a random ID. Never your name, account, IP address or files. '
         : 'OFF — nothing is sent. '
     )
   );
@@ -256,7 +162,7 @@ function renderPrivacy(s) {
   stats.appendChild(statsLi);
 
   const none = section('Not collected');
-  row(none, 'Browsing or personal data', 'No IP addresses stored, no file contents, no GitHub identity in usage stats');
+  row(none, 'Browsing or personal data', 'No IP addresses stored, no file contents, no account in usage stats');
   row(none, 'AI features', 'None — the launcher contains no AI and sends nothing to any AI service');
 }
 
@@ -275,13 +181,6 @@ document.getElementById('privacy-open').addEventListener('click', openPrivacy);
 document.getElementById('privacy-close').addEventListener('click', () => {
   privacyOverlay.classList.add('hidden');
 });
-document.getElementById('privacy-policy-btn').addEventListener('click', () => {
-  window.launcher.openExternal(POLICY_URL);
-});
-document.getElementById('privacy-security-btn').addEventListener('click', () => {
-  window.launcher.openExternal(SECURITY_URL);
-});
-
 document.getElementById('privacy-delete-btn').addEventListener('click', async () => {
   const btn = document.getElementById('privacy-delete-btn');
   const statusEl = document.getElementById('privacy-delete-status');
@@ -292,19 +191,24 @@ document.getElementById('privacy-delete-btn').addEventListener('click', async ()
     btn.dataset.confirm = 'yes';
     btn.textContent = 'Really delete everything?';
     statusEl.textContent =
-      'This signs you out and deletes every installed game and its saved playtime from this computer. Click again to confirm.';
+      'This deletes your account with us, and every installed game and its saved playtime from this computer. Click again to confirm.';
     return;
   }
 
   btn.disabled = true;
   btn.textContent = 'Deleting…';
   try {
-    const { removed } = await window.launcher.privacyDeleteData();
-    user = null;
+    const { removed, accountLeft } = await window.launcher.privacyDeleteData();
+    user = await window.launcher.authStatus();
     renderUser();
     statusEl.textContent = removed.length
       ? `Deleted: ${removed.join(', ')}.`
-      : 'Nothing was stored — there was nothing to delete.';
+      : 'There was nothing to delete.';
+    if (accountLeft) {
+      statusEl.textContent +=
+        ' Your account could not be deleted, because our server did not answer. Try again later.';
+      statusEl.style.color = '#ff6b6b';
+    }
     renderPrivacy(await window.launcher.privacySummary());
     loadGames();
     loadFiles();
@@ -431,10 +335,10 @@ function mainAction(game) {
   if (b) return button(progressText(b), 'btn-ghost');
   if (running.has(game.id)) return button('Running', 'btn-play');
   if (game.status === 'installed') return withIcon(button('Play', 'btn-play', () => launchGame(game)), 'play');
-  if (game.status === 'update') return withIcon(button('Update', 'btn-primary', () => installGame(game)), 'down');
-  if (game.status === 'available') return withIcon(button('Install', 'btn-ghost', () => installGame(game)), 'down');
-  // Early builds are only visible to signed-in testers.
-  if (game.early && !user) return button('Sign in to play', 'btn-ghost', startLogin);
+  if (game.status === 'update') return withIcon(button('Update', 'btn-primary', () => withAccount(() => installGame(game))), 'down');
+  if (game.status === 'available') return withIcon(button('Install', 'btn-ghost', () => withAccount(() => installGame(game))), 'down');
+  // Early builds are only visible to testers, who are known by their GitHub account.
+  if (game.early && !(user && user.login)) return button('Sign in as a tester', 'btn-ghost', openLogin);
   return button('Coming soon', 'btn-ghost');
 }
 
@@ -830,15 +734,15 @@ async function loadDlc(game) {
     } else if (d.status === 'update') {
       btn.className += ' btn-primary';
       btn.textContent = 'Update';
-      btn.addEventListener('click', () => installDlc(game, d, btn));
+      btn.addEventListener('click', () => withAccount(() => installDlc(game, d, btn)));
     } else if (d.status === 'available') {
       btn.className += ' btn-primary';
       btn.textContent = 'Install';
-      btn.addEventListener('click', () => installDlc(game, d, btn));
+      btn.addEventListener('click', () => withAccount(() => installDlc(game, d, btn)));
     } else if (!data.loggedIn) {
       btn.className += ' btn-ghost';
       btn.textContent = 'Sign in to buy';
-      btn.addEventListener('click', startLogin);
+      btn.addEventListener('click', openLogin);
     } else {
       btn.className += ' btn-buy';
       btn.textContent = d.price ? `Buy ${d.price}` : 'Buy';
@@ -1039,7 +943,7 @@ async function downloadPart(asset) {
 }
 
 function downloadButton(asset, label, className, spoken) {
-  const btn = button(label, className, () => downloadPart(asset));
+  const btn = button(label, className, () => withAccount(() => downloadPart(asset)));
   btn.dataset.assetBtn = asset.id;
   btn.dataset.label = label;
   btn.setAttribute('aria-label', `Download ${spoken} as ${fileExt(asset.name)}`);
@@ -1059,7 +963,7 @@ function lockedNote(item) {
   if (item.access) box.textContent = 'No files in the latest release.';
   else if (filesData.loggedIn) box.textContent = 'You have no access to these files. Contact Veldboom Studios.';
   else {
-    box.append('These files are private.', button('Sign in with GitHub', 'btn-primary btn-small', startLogin));
+    box.append('These files are private.', button('Sign in with GitHub', 'btn-primary btn-small', openLogin));
   }
   return box;
 }
@@ -1294,12 +1198,7 @@ updateRestartBtn.addEventListener('click', () => {
 // Wait for hub.js, videos.js and viewer.js: a catalog that is already on disk can arrive
 // before they have run, and the pages they build need it.
 document.addEventListener('DOMContentLoaded', () => {
-  window.launcher.authStatus().then((u) => {
-    user = u;
-    renderUser();
-    renderGrid();
-  });
-  renderUser();
+  loadUser();
   loadGames();
   loadFiles(); // products are part of the library, so load them at start
 });
