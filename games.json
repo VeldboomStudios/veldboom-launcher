@@ -44,7 +44,7 @@
       "project": "vs-lens",
       "title": "VS Lens Configurator 1.1.0 — runs on the laptop",
       "body": "The showroom now fits the machine it opens on. Snapdragon X laptops get a tuned floor on first launch (Low, half resolution, no Lumen, 30 fps); desktops keep the benchmark's own levels and the F1 cycle. The factory hall is lit by Lumen bounce, so at Low it used to go black — an overhead softbox on the rig now switches on whenever Lumen is off. Also fixed: an unbenchmarked GPU score was read as a weak GPU. Indicative pricing — not final.",
-      "image": "",
+      "image": "https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/main/assets/vslens-hero.jpg",
       "url": "https://github.com/VeldboomStudios/vslens-configurator/releases/tag/v1.1.0"
     },
     {

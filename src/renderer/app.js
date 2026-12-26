@@ -463,8 +463,18 @@ function coverUrlFor(item) {
   return previews[0] || null;
 }
 
+// Without 3D support on this computer the picture is left out; the rest still works.
+function startThumb(el, url, opts) {
+  try {
+    return window.mountPartThumb(el, url, opts);
+  } catch {
+    el.classList.add('thumb-failed');
+    return null;
+  }
+}
+
 function mountThumb(el, url, opts) {
-  if (window.mountPartThumb) return window.mountPartThumb(el, url, opts);
+  if (window.mountPartThumb) return startThumb(el, url, opts);
   // viewer.js is a module, so it may still be loading on first paint.
   const handle = {
     disposed: false,
@@ -477,7 +487,7 @@ function mountThumb(el, url, opts) {
   document.addEventListener(
     'viewer-ready',
     () => {
-      if (!handle.disposed) handle.inner = window.mountPartThumb(el, url, opts);
+      if (!handle.disposed) handle.inner = startThumb(el, url, opts);
     },
     { once: true }
   );
