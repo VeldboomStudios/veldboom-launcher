@@ -251,6 +251,29 @@
       ]
     }
   ],
+  "youtubeChannelId": "UCSAnpMzHeUCVUvHCYMksDkA",
+  "social": [
+    {
+      "id": "youtube",
+      "label": "YouTube",
+      "url": "https://www.youtube.com/@veldboomstudios"
+    },
+    {
+      "id": "instagram",
+      "label": "Instagram",
+      "url": "https://www.instagram.com/veldboomstudios"
+    },
+    {
+      "id": "tiktok",
+      "label": "TikTok",
+      "url": "https://www.tiktok.com/@veldboomstudios"
+    },
+    {
+      "id": "linkedin",
+      "label": "LinkedIn",
+      "url": "https://www.linkedin.com/company/veldboomstudios"
+    }
+  ],
   "games": [
     {
       "id": "godspeed",

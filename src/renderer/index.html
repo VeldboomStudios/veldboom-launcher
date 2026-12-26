@@ -2,10 +2,11 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' https: data:; style-src 'self' 'unsafe-inline'; connect-src 'self' https:" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' https: data:; style-src 'self' 'unsafe-inline'; connect-src 'self' https:; frame-src https://www.youtube-nocookie.com" />
   <title>Veldboom Launcher</title>
   <link rel="stylesheet" href="styles.css" />
   <link rel="stylesheet" href="hub.css" />
+  <link rel="stylesheet" href="videos.css" />
 </head>
 <body>
   <div id="app">
@@ -18,12 +19,14 @@
         <button class="nav-item active" data-view="library">Library</button>
         <button class="nav-item" data-view="updates">Updates <span id="updates-count" class="nav-count hidden"></span></button>
         <button class="nav-item hidden" data-view="projects" id="nav-projects">Projects</button>
+        <button class="nav-item" data-view="videos">Videos</button>
         <button class="nav-item" data-view="files">Files</button>
       </nav>
       <div class="sidebar-footer">
         <div id="user-box" class="user-box">
           <button id="signin-btn" class="btn btn-primary btn-block">Sign in with GitHub</button>
         </div>
+        <div id="social-links" class="social-links"></div>
         <div class="sidebar-links">
           <button id="privacy-open" class="link-btn">Privacy &amp; data</button>
           <button id="feedback-open" class="link-btn">Send feedback</button>
@@ -64,6 +67,16 @@
       <section id="view-project" class="hidden">
         <button id="project-back" class="btn btn-ghost btn-small">&larr; All projects</button>
         <div id="project-page"></div>
+      </section>
+
+      <section id="view-videos" class="hidden">
+        <header class="topbar">
+          <h1>Videos</h1>
+          <button id="videos-refresh-btn" class="btn btn-ghost">&#x21bb; Refresh</button>
+        </header>
+        <div id="videos-status" class="status-message hidden"></div>
+        <div id="videos-stage" class="videos-stage hidden"></div>
+        <div id="videos-lists"></div>
       </section>
 
       <section id="view-files" class="hidden">
@@ -116,6 +129,17 @@
         <p id="post-body" class="post-body"></p>
         <div id="post-actions" class="detail-actions"></div>
       </div>
+    </div>
+  </div>
+
+  <div id="video-overlay" class="overlay video-overlay hidden">
+    <div class="detail-card video-card" role="dialog" aria-modal="true" aria-labelledby="video-title">
+      <div class="video-bar">
+        <h2 id="video-title"></h2>
+        <button id="video-external" class="btn btn-ghost btn-small">YouTube</button>
+        <button id="video-close" class="btn btn-ghost btn-small">Close</button>
+      </div>
+      <div id="video-frame" class="video-frame"></div>
     </div>
   </div>
 
@@ -254,6 +278,7 @@
 
   <script src="app.js"></script>
   <script src="hub.js"></script>
+  <script src="videos.js"></script>
   <script type="module" src="viewer.js"></script>
 </body>
 </html>

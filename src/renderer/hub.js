@@ -1,7 +1,7 @@
 // The Updates and Projects pages. Both come from games.json on the main branch, so
 // posting an update or moving a project along needs no launcher release.
 
-let hub = { news: [], projects: [] };
+let hub = { news: [], projects: [], social: [] };
 let updatesFilter = null; // project id, or null for all
 let fresh = new Set(); // posts that were new when the Updates page was last opened
 
@@ -315,13 +315,10 @@ async function loadHub(opts) {
   if (!readSeen() && hub.news.length) markAllSeen();
   renderNewsHero(hub.news);
   renderProjects();
+  renderSocial();
   // Someone reading the Updates page sees new posts arrive there; elsewhere the badge counts.
   if (document.getElementById('view-updates').classList.contains('hidden')) renderCount();
   else openUpdates();
 }
 
 document.getElementById('updates-refresh-btn').addEventListener('click', () => loadHub({ force: true }));
-
-loadHub();
-// The launcher often stays open for hours, so look for new posts now and then.
-setInterval(() => loadHub(), 30 * 60 * 1000);

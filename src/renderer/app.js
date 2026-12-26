@@ -13,9 +13,10 @@ const loginOverlay = document.getElementById('login-overlay');
 
 // --- View switching ---
 
-const VIEWS = ['library', 'updates', 'projects', 'project', 'files'];
+const VIEWS = ['library', 'updates', 'projects', 'project', 'videos', 'files'];
 
 function showView(view) {
+  stopPageVideo();
   // A single project belongs to the Projects page, so that stays marked in the sidebar.
   const nav = view === 'project' ? 'projects' : view;
   document
@@ -30,6 +31,7 @@ document.querySelectorAll('.nav-item').forEach((btn) => {
     showView(btn.dataset.view);
     if (btn.dataset.view === 'files') loadFiles();
     if (btn.dataset.view === 'updates') openUpdates();
+    if (btn.dataset.view === 'videos') openVideos();
   });
 });
 
@@ -293,7 +295,6 @@ document.getElementById('privacy-delete-btn').addEventListener('click', async ()
   btn.textContent = 'Deleting…';
   try {
     const { removed } = await window.launcher.privacyDeleteData();
-    localStorage.clear(); // which updates were read
     user = null;
     renderUser();
     statusEl.textContent = removed.length
@@ -532,8 +533,8 @@ const productOverlay = document.getElementById('product-overlay');
 let productThumb = null;
 
 // --- Product media (build videos / posts) ---
-// Videos open in a launcher-owned window (see media:play in main.js); posts go
-// out to the browser, since Instagram cannot be embedded at all.
+// Videos play inside the launcher (see videos.js); posts go out to the browser, since
+// Instagram cannot be embedded at all.
 
 function mediaThumb(item) {
   if (item.thumb) return item.thumb;
@@ -571,12 +572,7 @@ function fillMediaStrip(list, entries) {
         window.launcher.openExternal(entry.url);
         return;
       }
-      list.querySelectorAll('.media-card').forEach((c) => c.classList.remove('playing'));
-      card.classList.add('playing');
-      window.launcher.playMedia({
-        url: `https://www.youtube.com/watch?v=${entry.id}`,
-        title: entry.title,
-      });
+      openVideo(entry);
     });
 
     list.appendChild(card);
@@ -587,12 +583,6 @@ function fillMediaStrip(list, entries) {
 function renderMedia(item) {
   const count = fillMediaStrip(document.getElementById('product-media-list'), item.media);
   document.getElementById('product-media').classList.toggle('hidden', count === 0);
-}
-
-function clearMediaSelection() {
-  document
-    .querySelectorAll('#product-media-list .media-card.playing')
-    .forEach((c) => c.classList.remove('playing'));
 }
 
 function openProduct(id) {
@@ -629,7 +619,6 @@ function openProduct(id) {
 }
 
 function closeProduct() {
-  clearMediaSelection();
   productOverlay.classList.add('hidden');
   if (productThumb) productThumb.dispose();
   productThumb = null;

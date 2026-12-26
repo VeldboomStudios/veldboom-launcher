@@ -39,6 +39,11 @@ test('every project points at titles that exist and dates that can be read', () 
   }
 });
 
+test('the channel links are complete', () => {
+  assert.match(catalog.youtubeChannelId, /^UC[\w-]{22}$/);
+  for (const s of catalog.social) assert.ok(s.id && s.label && /^https:\/\//.test(s.url), s.id);
+});
+
 test('pictures hosted in this repository exist', () => {
   for (const { image, id } of [...news, ...projects, ...games]) {
     if (!image || !image.startsWith(RAW)) continue;

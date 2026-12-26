@@ -575,7 +575,6 @@ body {
   font: inherit;
 }
 .media-card:hover { background: var(--bg-card-hover); border-color: var(--text-dim); }
-.media-card.playing { border-color: var(--accent); }
 .media-shot {
   position: relative;
   display: block;

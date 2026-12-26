@@ -64,6 +64,8 @@ Add an update at the **top** of `news`:
 
 An entry in `projects` describes where a project stands: `title`, `summary`, `image`, `stage` (a short label), `now`, an optional `next`, `milestones` (oldest first, dated `2026-06` or `2026-06-15`), `media` (videos), `links`, and the ids of the `games` and `files` that belong to it. Launchers before 1.10 ignore `projects` and show the top update only.
 
+The **Videos** page needs no posting: it lists the newest 15 videos of the YouTube channel in `youtubeChannelId`, followed by older ones named in a project's `media`. The icons in the sidebar come from `social`.
+
 `npm test` checks the file for missing fields, unknown ids and missing pictures. Everything in it is public.
 
 ## Releasing a launcher update

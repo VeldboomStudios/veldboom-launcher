@@ -1,6 +1,6 @@
 # Privacy Policy — Veldboom Launcher
 
-**Last updated:** 19 September 2026 (v1.8.0: optional anonymous usage statistics and a feedback form)
+**Last updated:** 26 December 2026 (v1.10.0: videos play inside the launcher, and it remembers which updates you have read)
 
 This policy covers the **Veldboom Launcher** desktop application. Games installed through
 the launcher are separate programs and may have their own policies.
@@ -89,12 +89,14 @@ signed in and to check which Veldboom repositories you may download from.
 
 ### Google (YouTube)
 
-Only if a product page shows a video. YouTube thumbnails load from `i.ytimg.com`, and
-opening a video loads `youtube.com` in a launcher window. Google then receives your IP
-address and any YouTube cookies, exactly as visiting YouTube in a browser would.
+Only if you open the **Videos** page, or a project or product that has videos. The list of
+newest videos then comes from `youtube.com` and the pictures from `i.ytimg.com`, so Google
+receives your IP address. A video plays inside the launcher through YouTube's
+privacy-enhanced player (`youtube-nocookie.com`). Once you press play, that player can store
+data on this computer; **Delete my data** removes it.
 See [Google's privacy policy](https://policies.google.com/privacy).
 
-If you never open a product video, this does not happen.
+If you never open those pages, this does not happen.
 
 ### Payments (add-ons)
 
@@ -136,8 +138,7 @@ to, and **cannot read, write or delete your own repositories**.
   explicitly, revocable at any time in **Privacy & data**, and revoking deletes the
   install ID. The feedback form is likewise sent only on your own action.
 
-Opening a YouTube video is your own action, and Google asks for its own cookie consent
-when it happens.
+Opening a page with YouTube videos, and playing one, is your own action.
 
 ## Retention
 

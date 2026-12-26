@@ -11,8 +11,9 @@ a few working days.
 - The renderer runs with `contextIsolation: true` and `nodeIntegration: false`; it
   reaches the main process only through the fixed IPC surface in `src/preload.js`.
 - A CSP in `index.html` restricts what the renderer may load.
-- `open:external` and `media:play` validate URLs before handing them to the shell —
-  `media:play` accepts only `https://www.youtube.com/watch?v=<id>`.
+- `open:external` only hands `http(s)` addresses to the shell.
+- The only outside page inside the window is YouTube's player (`frame-src` in the CSP). It
+  has no access to the launcher, and links in it open in the browser.
 - The sign-in token is encrypted at rest with Windows DPAPI via Electron `safeStorage`.
 - There is no telemetry, no analytics and no Veldboom-operated server.
 

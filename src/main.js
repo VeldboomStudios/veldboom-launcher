@@ -5,6 +5,7 @@ const {
   shell,
   net,
   safeStorage,
+  session,
   dialog,
 } = require('electron');
 const path = require('node:path');
@@ -14,6 +15,7 @@ const { spawn } = require('node:child_process');
 const { autoUpdater } = require('electron-updater');
 const installer = require('./installer');
 const { countBuildDownloads, countFileDownloads, parseRelease, sha256Of } = require('./releases');
+const { parseFeed } = require('./videos');
 
 // Set VELDBOOM_CATALOG to preview a catalog locally before publishing it.
 const MANIFEST_URL =
@@ -576,7 +578,7 @@ ipcMain.handle('privacy:summary', async () => {
       },
       {
         name: 'Google (YouTube)',
-        why: 'Only if you open a product video or its thumbnail loads. Receives your IP address and YouTube cookies, exactly as visiting youtube.com would.',
+        why: 'Only if you open the Videos page, or a project or product with videos. Receives your IP address, and can store data for the video player on this computer once you play a video.',
         policy: 'https://policies.google.com/privacy',
       },
     ],
@@ -593,6 +595,8 @@ ipcMain.handle('privacy:deleteData', async () => {
     removed.push('Sign-in token');
   }
   clearReleaseCache();
+  // Which updates were read, and whatever the YouTube player stored.
+  await session.defaultSession.clearStorageData();
   if (fs.existsSync(installedFile())) {
     await fsp.rm(installedFile(), { force: true });
     removed.push('Install records and playtime');
@@ -786,7 +790,34 @@ ipcMain.handle('games:launch', async (_e, id) => {
 // Everything the Updates and Projects pages show, from the same catalog as the games.
 ipcMain.handle('hub:list', async (_e, { force = false } = {}) => {
   const manifest = await getManifest({ force });
-  return { news: manifest.news || [], projects: manifest.projects || [] };
+  return {
+    news: manifest.news || [],
+    projects: manifest.projects || [],
+    social: manifest.social || [],
+  };
+});
+
+const VIDEOS_FRESH_MS = 30 * 60 * 1000;
+
+// The channel's newest videos. Asked for only when the Videos page is opened, because it
+// tells YouTube this computer's IP address.
+ipcMain.handle('videos:list', async (_e, { force = false } = {}) => {
+  const channel = (await getManifest()).youtubeChannelId;
+  if (!/^UC[\w-]{22}$/.test(channel || '')) return [];
+  const c = getCache();
+  const known = c.videos && c.videos.channel === channel ? c.videos : null;
+  if (!force && known && Date.now() - known.at < VIDEOS_FRESH_MS) return known.list;
+  try {
+    const res = await net.fetch(`https://www.youtube.com/feeds/videos.xml?channel_id=${channel}`);
+    const list = res.ok ? parseFeed(await res.text()) : [];
+    if (!list.length) throw new Error(`Could not load the videos (HTTP ${res.status})`);
+    c.videos = { channel, at: Date.now(), list };
+    saveCache();
+    return list;
+  } catch (err) {
+    if (known) return known.list;
+    throw err;
+  }
 });
 
 // --- DLC ---
@@ -1013,34 +1044,19 @@ ipcMain.handle('open:external', (_e, url) => {
   if (/^https?:\/\//.test(url)) shell.openExternal(url);
 });
 
-// Product videos open in their own launcher window rather than an <iframe>.
-// The renderer is loaded from file://, and YouTube's player refuses to run when
-// its parent origin is file:// — an embedded frame answers "error 152", and the
-// /embed/ page opened top-level answers "error 153" because it has no referrer.
-// The ordinary watch URL has a genuine origin and plays; Google shows its
-// cookie notice on first use, exactly as it would in a browser.
-let mediaWin = null;
-
-ipcMain.handle('media:play', (_e, { url, title }) => {
-  if (!/^https:\/\/www\.youtube\.com\/watch\?v=[\w-]+$/.test(url)) return false;
-  if (mediaWin && !mediaWin.isDestroyed()) {
-    mediaWin.loadURL(url);
-    mediaWin.focus();
-    return true;
-  }
-  mediaWin = new BrowserWindow({
-    width: 1000,
-    height: 640,
-    parent: win,
-    backgroundColor: '#000000',
-    autoHideMenuBar: true,
-    title: title || 'Veldboom Launcher',
-    webPreferences: { contextIsolation: true, nodeIntegration: false },
-  });
-  mediaWin.on('closed', () => { mediaWin = null; });
-  mediaWin.loadURL(url);
-  return true;
-});
+// YouTube only plays an embedded video for a page that says who it is, in a Referer header.
+// This page is a local file and has none (YouTube then shows "error 153"), so the player's
+// request gets the launcher's app id, in the form YouTube prescribes for desktop apps:
+// https://developers.google.com/youtube/terms/required-minimum-functionality
+function identifyToYouTube() {
+  session.defaultSession.webRequest.onBeforeSendHeaders(
+    { urls: ['https://www.youtube-nocookie.com/embed/*'] },
+    ({ requestHeaders }, callback) =>
+      callback({
+        requestHeaders: { ...requestHeaders, Referer: 'https://com.veldboomstudios.launcher/' },
+      })
+  );
+}
 
 function createWindow() {
   win = new BrowserWindow({
@@ -1057,6 +1073,11 @@ function createWindow() {
       contextIsolation: true,
       nodeIntegration: false,
     },
+  });
+  // Links inside the video player ("Watch on YouTube") belong in the browser.
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https:\/\//.test(url)) shell.openExternal(url);
+    return { action: 'deny' };
   });
   win.loadFile(path.join(__dirname, 'renderer', 'index.html'));
 }
@@ -1094,6 +1115,7 @@ app.on('second-instance', () => {
 
 app.whenReady().then(async () => {
   await installer.recover(gamesDir());
+  identifyToYouTube();
   createWindow();
   track('launcher_started');
   if (app.isPackaged) {
