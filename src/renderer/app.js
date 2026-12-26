@@ -375,10 +375,10 @@ function badgeFor(game) {
 
 // --- News hero (manifest-driven — post news by editing games.json on GitHub) ---
 
-async function loadNews() {
+async function loadNews(opts) {
   const hero = document.getElementById('news-hero');
   try {
-    const news = await window.launcher.listNews();
+    const news = await window.launcher.listNews(opts);
     if (!news.length) { hero.classList.add('hidden'); return; }
     const n = news[0];
     hero.classList.remove('hidden');
@@ -408,6 +408,12 @@ async function loadNews() {
   }
 }
 
+// "1 download", "1,234 downloads"; empty while there is nothing to count or show.
+function fmtDownloads(count, noun = 'download') {
+  if (!count) return '';
+  return `${count.toLocaleString('en')} ${noun}${count === 1 ? '' : 's'}`;
+}
+
 function fmtPlaytime(ms) {
   if (!ms || ms < 60000) return null;
   const h = ms / 3600000;
@@ -429,9 +435,10 @@ function renderGrid() {
       <div class="card-progress"><div class="fill" style="width:${b ? b.pct * 100 : 0}%"></div></div>
       <div class="game-info">
         <div class="game-title"></div>
-        ${badgeFor(game)}
+        <div class="card-meta">${badgeFor(game)}<span class="card-downloads"></span></div>
       </div>`;
     card.querySelector('.game-title').textContent = game.title;
+    card.querySelector('.card-downloads').textContent = fmtDownloads(game.downloads);
     card.addEventListener('click', () => openDetail(game.id));
     grid.appendChild(card);
   }
@@ -481,7 +488,7 @@ function productCard(item) {
       <div class="game-cover product-cover"><span class="cover-chip">3D files</span></div>
       <div class="game-info">
         <div class="game-title"></div>
-        <span class="badge"></span>
+        <div class="card-meta"><span class="badge"></span><span class="card-downloads"></span></div>
       </div>`;
     card.querySelector('.game-title').textContent = item.title;
     card.addEventListener('click', () => openProduct(item.id));
@@ -489,6 +496,7 @@ function productCard(item) {
     entry = {
       el: card,
       badge: card.querySelector('.badge'),
+      downloads: card.querySelector('.card-downloads'),
       thumb: url ? mountThumb(card.querySelector('.product-cover'), url, { speed: 0.3 }) : null,
     };
     productCards.set(item.id, entry);
@@ -501,6 +509,7 @@ function productCard(item) {
     entry.badge.className = 'badge coming_soon';
     entry.badge.textContent = filesData.loggedIn ? 'No access' : 'Sign in to access';
   }
+  entry.downloads.textContent = fmtDownloads(item.downloads, 'file download');
   return entry.el;
 }
 
@@ -582,6 +591,7 @@ function openProduct(id) {
     meta.push(`${count} part${count === 1 ? '' : 's'}`);
     meta.push(formatColumns(item).join(' / '));
   }
+  if (item.downloads) meta.push(fmtDownloads(item.downloads, 'file download'));
   document.getElementById('product-meta').textContent = meta.join('  ·  ') || 'No release yet';
   document.getElementById('product-desc').textContent = item.description || '';
 
@@ -639,6 +649,7 @@ function renderDetail() {
   const parts = [];
   if (game.installedVersion) parts.push(`Installed: v${game.installedVersion}`);
   if (game.latest) parts.push(`Latest: v${game.latest.version}`);
+  if (game.downloads) parts.push(fmtDownloads(game.downloads));
   versionEl.textContent = parts.join('  ·  ') || 'No release yet';
 
   document.getElementById('detail-desc').textContent = game.description || '';
@@ -798,7 +809,7 @@ async function installDlc(game, d, btn) {
     btn.textContent = `Downloading ${Math.round(pct * 100)}%`;
   });
   try {
-    await window.launcher.dlcInstall({ gameId: game.id, dlc: d });
+    await window.launcher.dlcInstall({ gameId: game.id, dlcId: d.id });
   } catch (err) {
     showStatus(statusMessage, `DLC install failed: ${cleanError(err)}`, true);
   } finally {
@@ -813,7 +824,7 @@ async function installGame(game) {
   renderGrid();
   renderDetail();
   try {
-    await window.launcher.install(game);
+    await window.launcher.install(game.id);
     busy.delete(game.id);
     await loadGames();
   } catch (err) {
@@ -841,10 +852,15 @@ async function uninstallGame(game) {
   }
 }
 
-async function loadGames() {
+async function loadGames(opts) {
   try {
-    statusMessage.classList.add('hidden');
-    games = await window.launcher.listGames();
+    const res = await window.launcher.listGames(opts);
+    games = res.games;
+    if (res.offline) {
+      showStatus(statusMessage, "You're offline. Installed games still work.");
+    } else {
+      statusMessage.classList.add('hidden');
+    }
     renderGrid();
     if (selectedId) renderDetail();
   } catch (err) {
@@ -945,6 +961,8 @@ async function downloadPart(asset) {
     const saved = await window.launcher.fileDownload({
       url: asset.url,
       name: asset.name,
+      size: asset.size,
+      sha256: asset.sha256,
       progressId,
     });
     buttons().forEach((b) => {
@@ -1088,6 +1106,7 @@ function renderFiles() {
       tag(`${count} part${count === 1 ? '' : 's'}`);
       tag(formatColumns(item).join(' / '));
     }
+    if (item.downloads) tag(fmtDownloads(item.downloads, 'file download'));
 
     panel.appendChild(buildPartsTable(item));
     list.appendChild(panel);
@@ -1096,10 +1115,10 @@ function renderFiles() {
 
 const fileProgressHandlers = new Map();
 
-async function loadFiles() {
+async function loadFiles(opts) {
   try {
     document.getElementById('files-status').classList.add('hidden');
-    filesData = await window.launcher.filesList();
+    filesData = await window.launcher.filesList(opts);
     renderFiles();
     renderGrid(); // products show up in the library too
   } catch (err) {
@@ -1134,8 +1153,11 @@ window.launcher.onRunning(({ id, running: isRunning }) => {
 
 // --- Wire up ---
 
-document.getElementById('refresh-btn').addEventListener('click', () => { loadGames(); loadNews(); });
-document.getElementById('files-refresh-btn').addEventListener('click', loadFiles);
+document.getElementById('refresh-btn').addEventListener('click', () => {
+  loadGames({ force: true });
+  loadNews();
+});
+document.getElementById('files-refresh-btn').addEventListener('click', () => loadFiles({ force: true }));
 document.getElementById('detail-close').addEventListener('click', closeDetail);
 overlay.addEventListener('click', (e) => {
   if (e.target === overlay) closeDetail();

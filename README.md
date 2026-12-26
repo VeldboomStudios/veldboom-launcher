@@ -130,11 +130,13 @@ See [`website-snippet.html`](website-snippet.html) for a ready-made download but
 ```
 npm install
 npm start          # run the launcher in dev mode
+npm test           # installer and release-parsing tests
 npm run build      # build installer locally into dist/
 ```
 
 ## Notes
 
 - The installer is unsigned, so Windows SmartScreen shows a "Windows protected your PC" warning — users click **More info → Run anyway**. A code-signing certificate removes this (~€300+/yr); optional later.
-- GitHub API rate limit for anonymous users is 60 requests/hour/IP — fine for a personal catalog (1 request per game per refresh).
+- GitHub API rate limit for anonymous users is 60 requests/hour/IP. Release details are cached for 10 minutes and download counts for 6 hours; when the limit is hit, or offline, the last known values are used.
+- Download counts are the sum over all releases still on GitHub, so deleting a release lowers the count. A split build counts once; in a file set every file counts. A product without downloads shows no count.
 - Installed games live in `%APPDATA%/veldboom-launcher/games/`.

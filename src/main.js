@@ -11,8 +11,9 @@ const path = require('node:path');
 const fs = require('node:fs');
 const fsp = require('node:fs/promises');
 const { spawn } = require('node:child_process');
-const extract = require('extract-zip');
 const { autoUpdater } = require('electron-updater');
+const installer = require('./installer');
+const { countBuildDownloads, countFileDownloads, parseRelease, sha256Of } = require('./releases');
 
 // Set VELDBOOM_CATALOG to preview a catalog locally before publishing it.
 const MANIFEST_URL =
@@ -25,6 +26,7 @@ let win = null;
 
 const gamesDir = () => path.join(app.getPath('userData'), 'games');
 const installedFile = () => path.join(app.getPath('userData'), 'installed.json');
+const cacheFile = () => path.join(app.getPath('userData'), 'catalog-cache.json');
 const tokenFile = () => path.join(app.getPath('userData'), 'auth.bin');
 
 function readInstalled() {
@@ -36,8 +38,15 @@ function readInstalled() {
 }
 
 function writeInstalled(data) {
-  fs.mkdirSync(path.dirname(installedFile()), { recursive: true });
-  fs.writeFileSync(installedFile(), JSON.stringify(data, null, 2));
+  writeJson(installedFile(), data);
+}
+
+// Written beside the target and renamed over it, so a crash halfway through cannot
+// leave a truncated file (an unreadable installed.json reads as "nothing installed").
+function writeJson(file, data) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(`${file}.tmp`, JSON.stringify(data, null, 2));
+  fs.renameSync(`${file}.tmp`, file);
 }
 
 // --- Usage telemetry (v1.8.0) ---
@@ -163,7 +172,56 @@ async function ghFetch(url, extraHeaders = {}) {
   return net.fetch(url, { headers });
 }
 
-async function getManifest() {
+// --- Catalog cache ---
+//
+// The last catalog and release details that loaded are kept on disk. They keep installed
+// games playable offline, and they keep a signed-out launcher inside GitHub's limit of
+// 60 API requests per hour, which every game, file set and download count draws on.
+
+const MANIFEST_FRESH_MS = 60 * 1000;
+const RELEASE_FRESH_MS = 10 * 60 * 1000;
+const DOWNLOADS_FRESH_MS = 6 * 60 * 60 * 1000;
+
+let cache = null;
+
+function getCache() {
+  if (!cache) {
+    try {
+      cache = JSON.parse(fs.readFileSync(cacheFile(), 'utf8'));
+    } catch {
+      cache = {};
+    }
+    cache.releases = cache.releases || {};
+    cache.lists = cache.lists || {};
+  }
+  return cache;
+}
+
+let cacheTimer = null;
+
+function saveCache() {
+  clearTimeout(cacheTimer);
+  cacheTimer = setTimeout(() => {
+    try {
+      writeJson(cacheFile(), getCache());
+    } catch {
+      // The cache is a convenience; a launcher without one still works online.
+    }
+  }, 500);
+}
+
+// What a repo returns depends on who is asking, so signing in or out starts over.
+function clearReleaseCache() {
+  getCache().releases = {};
+  getCache().lists = {};
+  saveCache();
+}
+
+let manifestRequest = null;
+let manifestAt = 0; // not saved: a fresh start always checks the catalog
+let offline = false;
+
+async function fetchManifest() {
   const res = await net.fetch(`${MANIFEST_URL}?t=${Date.now()}`, {
     headers: { 'User-Agent': 'VeldboomLauncher' },
   });
@@ -171,95 +229,123 @@ async function getManifest() {
   return res.json();
 }
 
-async function latestRelease(repo) {
-  try {
-    const res = await ghFetch(`https://api.github.com/repos/${repo}/releases/latest`);
-    if (!res.ok) return null;
-    const rel = await res.json();
-    const assets = rel.assets || [];
-    // Builds over GitHub's 2 GiB asset limit ship as byte-split volumes
-    // (Game.zip.001, .002, ...) — concatenated in order they form one zip.
-    let zipAssets = assets
-      .filter((a) => /\.zip\.\d{3}$/i.test(a.name))
-      .sort((a, b) => a.name.localeCompare(b.name));
-    if (!zipAssets.length) {
-      const single = assets.find((a) => a.name.toLowerCase().endsWith('.zip'));
-      if (!single) return null;
-      zipAssets = [single];
-    }
-    const toUrl = (a) => `https://api.github.com/repos/${repo}/releases/assets/${a.id}`;
-    return {
-      version: String(rel.tag_name || '').replace(/^v/i, ''),
-      assetUrl: toUrl(zipAssets[0]),
-      parts: zipAssets.map((a) => ({ assetUrl: toUrl(a), size: a.size || 0 })),
-      size: zipAssets.reduce((s, a) => s + (a.size || 0), 0),
-      notes: rel.body || '',
-    };
-  } catch {
-    return null;
+// Falls back to the last catalog that loaded. The views ask for the catalog at the same
+// moment at startup, so simultaneous calls share one request.
+async function getManifest({ force = false } = {}) {
+  const c = getCache();
+  if (manifestRequest) return manifestRequest;
+  if (!force && !offline && Date.now() - manifestAt < MANIFEST_FRESH_MS) {
+    return c.manifest;
   }
-}
-
-// Downloads a release asset. Works for public repos unauthenticated and for
-// private repos with the stored token; GitHub redirects to a short-lived
-// storage URL and fetch drops the Authorization header on the cross-origin hop.
-async function downloadAsset(assetUrl, dest, onProgress) {
-  return downloadAssetParts([{ assetUrl, size: 0 }], dest, onProgress);
-}
-
-// Downloads one or more assets sequentially into a single file. Split-volume
-// releases (.zip.001, .002, ...) reassemble into the original zip this way.
-async function downloadAssetParts(parts, dest, onProgress) {
-  let totalAll = parts.reduce((s, p) => s + (p.size || 0), 0);
-  const file = fs.createWriteStream(dest);
-  let received = 0;
-  try {
-    for (const part of parts) {
-      const res = await ghFetch(part.assetUrl, { Accept: 'application/octet-stream' });
-      if (!res.ok) throw new Error(`Download failed (HTTP ${res.status})`);
-      if (!part.size) {
-        totalAll += Number(res.headers.get('content-length')) || 0;
-      }
-      const reader = res.body.getReader();
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        received += value.length;
-        if (!file.write(Buffer.from(value))) {
-          await new Promise((r) => file.once('drain', r));
-        }
-        if (onProgress) onProgress(totalAll ? received / totalAll : 0);
-      }
-    }
-    await new Promise((resolve, reject) => {
-      file.on('error', reject);
-      file.end(resolve);
+  manifestRequest = fetchManifest()
+    .then((manifest) => {
+      c.manifest = manifest;
+      manifestAt = Date.now();
+      offline = false;
+      saveCache();
+      return manifest;
+    })
+    .catch((err) => {
+      offline = true;
+      if (c.manifest) return c.manifest;
+      throw err;
+    })
+    .finally(() => {
+      manifestRequest = null;
     });
-  } catch (err) {
-    file.destroy();
-    throw err;
-  }
+  return manifestRequest;
 }
 
-function findExe(dir, exeName) {
-  const direct = path.join(dir, exeName);
-  if (fs.existsSync(direct)) return direct;
-  const stack = [dir];
-  while (stack.length) {
-    const current = stack.pop();
-    for (const entry of fs.readdirSync(current, { withFileTypes: true })) {
-      const full = path.join(current, entry.name);
-      if (entry.isDirectory()) stack.push(full);
-      else if (entry.name.toLowerCase() === path.basename(exeName).toLowerCase()) return full;
-    }
-  }
-  return null;
+// Keeps only the fields the launcher reads, so the cache file stays small. The full list
+// of releases is only counted, so it does without the release notes.
+function slim(data) {
+  if (Array.isArray(data)) return data.map((rel) => ({ ...slim(rel), body: undefined }));
+  return {
+    tag_name: data.tag_name,
+    body: data.body,
+    assets: (data.assets || []).map(({ id, name, size, digest, download_count }) => ({
+      id,
+      name,
+      size,
+      digest,
+      download_count,
+    })),
+  };
 }
+
+// Fetches GitHub API data through the cache. "No access" (401/404) is an answer and
+// returns null; being offline or rate-limited is not, so the last known answer stands.
+async function cachedApi(store, repo, url, maxAge, force) {
+  const known = store[repo];
+  if (!force && known && Date.now() - known.at < maxAge) return known.data;
+  try {
+    const res = await ghFetch(url);
+    if (res.ok) {
+      const data = slim(await res.json());
+      store[repo] = { at: Date.now(), data };
+      saveCache();
+      return data;
+    }
+    if (res.status === 401 || res.status === 404) {
+      delete store[repo];
+      saveCache();
+      return null;
+    }
+  } catch {
+    // offline — fall through to what we have
+  }
+  return known ? known.data : null;
+}
+
+function latestReleaseData(repo, force = false) {
+  return cachedApi(
+    getCache().releases,
+    repo,
+    `https://api.github.com/repos/${repo}/releases/latest`,
+    RELEASE_FRESH_MS,
+    force
+  );
+}
+
+async function latestRelease(repo, force = false) {
+  const rel = await latestReleaseData(repo, force);
+  return rel ? parseRelease(repo, rel) : null;
+}
+
+// Total downloads over every release, or null when unknown.
+async function downloadCount(repo, count) {
+  const releases = await cachedApi(
+    getCache().lists,
+    repo,
+    `https://api.github.com/repos/${repo}/releases?per_page=100`,
+    DOWNLOADS_FRESH_MS,
+    false
+  );
+  return releases ? count(releases) : null;
+}
+
+const fetchPart = (assetUrl) => ghFetch(assetUrl, { Accept: 'application/octet-stream' });
 
 function sendProgress(id, phase, pct, extra = {}) {
   if (win && !win.isDestroyed()) {
     win.webContents.send('game:progress', { id, phase, pct, ...extra });
   }
+}
+
+// A download reports every chunk, thousands per gigabyte, and each report redraws the
+// library. Four updates a second look just as smooth.
+function downloadProgress(id, total = 0) {
+  let lastT = Date.now();
+  let lastP = 0;
+  sendProgress(id, 'downloading', 0, { total });
+  return (p) => {
+    const now = Date.now();
+    if (now - lastT < 250) return;
+    const bps = ((p - lastP) * total) / ((now - lastT) / 1000);
+    lastT = now;
+    lastP = p;
+    sendProgress(id, 'downloading', p, { total, bps });
+  };
 }
 
 const runningGames = new Set();
@@ -364,6 +450,7 @@ ipcMain.handle('auth:poll', async (_e, { deviceCode, interval }) => {
         kind: client.kind,
         expiresAt: d.expires_in ? Date.now() + Number(d.expires_in) * 1000 : null,
       });
+      clearReleaseCache();
       return currentUser();
     }
     if (d.error === 'authorization_pending') continue;
@@ -380,6 +467,7 @@ ipcMain.handle('auth:status', () => currentUser());
 
 ipcMain.handle('auth:logout', () => {
   clearToken();
+  clearReleaseCache();
   return true;
 });
 
@@ -504,6 +592,7 @@ ipcMain.handle('privacy:deleteData', async () => {
     clearToken();
     removed.push('Sign-in token');
   }
+  clearReleaseCache();
   if (fs.existsSync(installedFile())) {
     await fsp.rm(installedFile(), { force: true });
     removed.push('Install records and playtime');
@@ -522,12 +611,24 @@ ipcMain.handle('privacy:deleteData', async () => {
 
 // --- Games IPC ---
 
-ipcMain.handle('games:list', async () => {
-  const manifest = await getManifest();
+ipcMain.handle('games:list', async (_e, { force = false } = {}) => {
   const installed = readInstalled();
+  let catalog;
+  try {
+    catalog = (await getManifest({ force })).games || [];
+  } catch (err) {
+    // No catalog and none remembered: installed games can still be listed and played.
+    catalog = Object.keys(installed).map((id) => ({ id, title: installed[id].title || id }));
+    if (!catalog.length) throw err;
+  }
   const games = await Promise.all(
-    (manifest.games || []).map(async (g) => {
-      const release = await latestRelease(g.repo);
+    catalog.map(async (g) => {
+      const [release, downloads] = g.repo
+        ? await Promise.all([
+            latestRelease(g.repo, force),
+            downloadCount(g.repo, countBuildDownloads),
+          ])
+        : [null, null];
       const inst = installed[g.id];
       let status = 'coming_soon';
       if (release && !inst) status = 'available';
@@ -536,6 +637,7 @@ ipcMain.handle('games:list', async () => {
       return {
         ...g,
         latest: release,
+        downloads,
         installedVersion: inst ? inst.version : null,
         status,
         playMs: inst ? inst.playMs || 0 : 0,
@@ -544,61 +646,67 @@ ipcMain.handle('games:list', async () => {
       };
     })
   );
-  return games;
+  return { games, offline };
 });
 
-ipcMain.handle('games:install', async (_e, game) => {
-  if (!game.latest) throw new Error('No release available for this game yet.');
-  const dir = path.join(gamesDir(), game.id);
-  const zipPath = path.join(app.getPath('temp'), `${game.id}.zip`);
+const installing = new Set();
 
-  track('install_started', { gameId: game.id, gameVersion: game.latest.version });
+async function catalogGame(id) {
+  const manifest = await getManifest();
+  const game = (manifest.games || []).find((g) => g.id === id);
+  if (!game || !/^[a-z0-9][a-z0-9._-]*$/i.test(id)) throw new Error('Unknown game.');
+  return game;
+}
+
+ipcMain.handle('games:install', async (_e, id) => {
+  const game = await catalogGame(id);
+  if (runningGames.has(id)) throw new Error('Close the game before updating it.');
+  if (installing.has(id)) throw new Error('This game is already being installed.');
+  installing.add(id);
+  let release = null;
   try {
-  sendProgress(game.id, 'downloading', 0);
-  // Progress with live speed: smooth bytes/sec over a short window.
-  let lastT = Date.now();
-  let lastP = 0;
-  let bps = 0;
-  const total = game.latest.size || 0;
-  const parts = game.latest.parts || [{ assetUrl: game.latest.assetUrl, size: total }];
-  await downloadAssetParts(parts, zipPath, (p) => {
-    const now = Date.now();
-    if (now - lastT > 400) {
-      bps = ((p - lastP) * total) / ((now - lastT) / 1000);
-      lastT = now;
-      lastP = p;
-    }
-    sendProgress(game.id, 'downloading', p, { total, bps });
-  });
+    release = await latestRelease(game.repo, true);
+    if (!release) throw new Error('No release available for this game yet.');
+    track('install_started', { gameId: id, gameVersion: release.version });
+    // Launchers up to 1.8 left failed downloads behind in the temp folder.
+    await fsp.rm(path.join(app.getPath('temp'), `${id}.zip`), { force: true }).catch(() => {});
 
-  sendProgress(game.id, 'installing', 1);
-  await fsp.rm(dir, { recursive: true, force: true });
-  await fsp.mkdir(dir, { recursive: true });
-  await extract(zipPath, { dir });
-  await fsp.rm(zipPath, { force: true });
+    const before = readInstalled()[id];
+    const build = await installer.installBuild({
+      gamesDir: gamesDir(),
+      id,
+      exe: game.exe,
+      release,
+      addons: before && before.dlc,
+      fetchPart,
+      onProgress: downloadProgress(id, release.size),
+      onUnpack: () => sendProgress(id, 'installing', 1),
+    });
 
-  const exePath = findExe(dir, game.exe);
-  if (!exePath) throw new Error(`Could not find ${game.exe} in the downloaded files.`);
-
-  const installed = readInstalled();
-  installed[game.id] = {
-    version: game.latest.version,
-    path: dir,
-    exe: path.relative(dir, exePath),
-    // Launch arguments from the catalogue. An Unreal build made out of a slice of a larger
-    // project still boots that project's default map, and the map cannot be changed after
-    // packaging — a cooked build keeps its config inside the pak, so there is no ini left on
-    // disk to edit. Passing the map on the command line is the honest fix, and it belongs in
-    // the catalogue rather than hard-coded here so a title can carry whatever it needs.
-    args: Array.isArray(game.args) ? game.args : [],
-  };
-  writeInstalled(installed);
-  sendProgress(game.id, 'done', 1);
-  track('install_completed', { gameId: game.id, gameVersion: game.latest.version });
-  return installed[game.id];
+    // Read again: another game may have been played or installed in the meantime.
+    const installed = readInstalled();
+    installed[id] = {
+      ...installed[id], // playtime and last played survive an update
+      ...build,
+      title: game.title,
+      // Launch arguments from the catalogue. An Unreal build made out of a slice of a larger
+      // project still boots that project's default map, and the map cannot be changed after
+      // packaging — a cooked build keeps its config inside the pak, so there is no ini left on
+      // disk to edit. Passing the map on the command line is the honest fix, and it belongs in
+      // the catalogue rather than hard-coded here so a title can carry whatever it needs.
+      args: Array.isArray(game.args) ? game.args : [],
+    };
+    writeInstalled(installed);
+    sendProgress(id, 'done', 1);
+    track('install_completed', { gameId: id, gameVersion: release.version });
+    // Several gigabytes can take a moment to delete, and nobody needs to wait for it.
+    installer.dropPrevious(gamesDir(), id);
+    return installed[id];
   } catch (err) {
-    track('install_failed', { gameId: game.id, gameVersion: game.latest.version });
+    if (release) track('install_failed', { gameId: id, gameVersion: release.version });
     throw err;
+  } finally {
+    installing.delete(id);
   }
 });
 
@@ -640,6 +748,7 @@ ipcMain.handle('games:launch', async (_e, id) => {
   const exePath = path.join(inst.path, inst.exe);
   if (!fs.existsSync(exePath)) throw new Error('Game files are missing — reinstall the game.');
   if (runningGames.has(id)) throw new Error('Game is already running.');
+  if (installing.has(id)) throw new Error('This game is being updated.');
   let sessionArgs = [];
   try {
     const sessionFile = await writeSessionManifest(id, inst);
@@ -674,8 +783,8 @@ ipcMain.handle('games:launch', async (_e, id) => {
   return true;
 });
 
-ipcMain.handle('news:list', async () => {
-  const manifest = await getManifest();
+ipcMain.handle('news:list', async (_e, { force = false } = {}) => {
+  const manifest = await getManifest({ force });
   return manifest.news || [];
 });
 
@@ -728,7 +837,7 @@ ipcMain.handle('dlc:list', async (_e, gameId) => {
   const ownedDlc = inst.dlc || {};
   const items = await Promise.all(
     dlcDefs.map(async (d) => {
-      const release = await latestRelease(d.repo);
+      const release = await latestRelease(d.repo, true);
       let status = 'locked'; // not purchased (or not signed in)
       if (release && ownedDlc[d.id]) {
         status = ownedDlc[d.id].version === release.version ? 'installed' : 'update';
@@ -751,82 +860,100 @@ ipcMain.handle('dlc:buy', async (_e, { buyUrl }) => {
   return true;
 });
 
-ipcMain.handle('dlc:install', async (_e, { gameId, dlc }) => {
-  if (!dlc.latest) throw new Error('No release available for this DLC yet.');
-  const installed = readInstalled();
-  const inst = installed[gameId];
-  if (!inst) throw new Error('Install the game first — DLC files go into its folder.');
+ipcMain.handle('dlc:install', async (_e, { gameId, dlcId }) => {
+  const game = await catalogGame(gameId);
+  const dlc = (game.dlc || []).find((d) => d.id === dlcId);
+  if (!dlc) throw new Error('Unknown add-on.');
+  if (!readInstalled()[gameId]) {
+    throw new Error('Install the game first — DLC files go into its folder.');
+  }
+  if (runningGames.has(gameId)) throw new Error('Close the game before adding to it.');
+  if (installing.has(gameId)) throw new Error('This game is already being installed.');
+  installing.add(gameId);
+  try {
+    const release = await latestRelease(dlc.repo, true);
+    if (!release) throw new Error('No release available for this DLC yet.');
+    const progressId = `dlc:${dlcId}`;
+    // DLC lands in the game's install dir (packs ship paths relative to the game root).
+    const files = await installer.installAddon({
+      gamesDir: gamesDir(),
+      gameId,
+      release,
+      fetchPart,
+      onProgress: downloadProgress(progressId, release.size),
+      onUnpack: () => sendProgress(progressId, 'installing', 1),
+    });
 
-  const progressId = `dlc:${dlc.id}`;
-  const zipPath = path.join(app.getPath('temp'), `${gameId}-${dlc.id}.zip`);
-  sendProgress(progressId, 'downloading', 0);
-  const dlcParts = dlc.latest.parts || [{ assetUrl: dlc.latest.assetUrl, size: dlc.latest.size || 0 }];
-  await downloadAssetParts(dlcParts, zipPath, (p) => sendProgress(progressId, 'downloading', p));
-
-  sendProgress(progressId, 'installing', 1);
-  // DLC extracts into the game's install dir (packs ship paths relative to the game root).
-  await extract(zipPath, { dir: inst.path });
-  await fsp.rm(zipPath, { force: true });
-
-  inst.dlc = inst.dlc || {};
-  inst.dlc[dlc.id] = { version: dlc.latest.version };
-  writeInstalled(installed);
-  sendProgress(progressId, 'done', 1);
-  track('dlc_downloaded', { gameId: `${gameId}:${dlc.id}`, gameVersion: dlc.latest.version });
-  return true;
+    const installed = readInstalled();
+    const inst = installed[gameId];
+    // The file list lets the add-on move along when the game itself is updated.
+    inst.dlc = { ...inst.dlc, [dlcId]: { version: release.version, files } };
+    writeInstalled(installed);
+    sendProgress(progressId, 'done', 1);
+    track('dlc_downloaded', { gameId: `${gameId}:${dlcId}`, gameVersion: release.version });
+    return true;
+  } finally {
+    installing.delete(gameId);
+  }
 });
 
 ipcMain.handle('games:uninstall', async (_e, id) => {
+  if (runningGames.has(id)) throw new Error('Close the game before uninstalling it.');
+  if (installing.has(id)) throw new Error('This game is being installed.');
   const installed = readInstalled();
   const inst = installed[id];
   if (inst) {
     await fsp.rm(inst.path, { recursive: true, force: true });
-    delete installed[id];
-    writeInstalled(installed);
+    const current = readInstalled();
+    delete current[id];
+    writeInstalled(current);
   }
   return true;
 });
 
 // --- Gated files IPC ---
 
-ipcMain.handle('files:list', async () => {
-  const manifest = await getManifest();
+ipcMain.handle('files:list', async (_e, { force = false } = {}) => {
+  const manifest = await getManifest({ force });
   const loggedIn = !!loadToken();
   const items = await Promise.all(
     (manifest.files || []).map(async (f) => {
-      let access = false;
-      let version = null;
-      let assets = [];
-      try {
-        const res = await ghFetch(`https://api.github.com/repos/${f.repo}/releases/latest`);
-        if (res.ok) {
-          const rel = await res.json();
-          access = true;
-          version = String(rel.tag_name || '').replace(/^v/i, '');
-          assets = (rel.assets || []).map((a) => ({
-            id: a.id,
-            name: a.name,
-            size: a.size,
-            url: `https://api.github.com/repos/${f.repo}/releases/assets/${a.id}`,
-          }));
-        }
-      } catch {
-        // no access or offline — shows as locked
-      }
-      return { ...f, access, version, assets };
+      const [rel, downloads] = await Promise.all([
+        latestReleaseData(f.repo, force),
+        downloadCount(f.repo, countFileDownloads),
+      ]);
+      if (!rel) return { ...f, access: false, version: null, downloads: null, assets: [] };
+      return {
+        ...f,
+        access: true,
+        version: String(rel.tag_name || '').replace(/^v/i, ''),
+        downloads,
+        assets: rel.assets.map((a) => ({
+          id: a.id,
+          name: a.name,
+          size: a.size,
+          sha256: sha256Of(a),
+          url: `https://api.github.com/repos/${f.repo}/releases/assets/${a.id}`,
+        })),
+      };
     })
   );
   return { loggedIn, items };
 });
 
-ipcMain.handle('files:download', async (_e, { url, name, progressId }) => {
+ipcMain.handle('files:download', async (_e, { url, name, size, sha256, progressId }) => {
   const { canceled, filePath } = await dialog.showSaveDialog(win, {
     defaultPath: path.join(app.getPath('downloads'), name),
   });
   if (canceled || !filePath) return null;
-  sendProgress(progressId, 'downloading', 0);
   try {
-    await downloadAsset(url, filePath, (p) => sendProgress(progressId, 'downloading', p));
+    // Finished beside the target first, so a failed download never replaces a good file.
+    const partial = `${filePath}.part`;
+    await installer.downloadParts([{ assetUrl: url, size, sha256 }], partial, {
+      fetchPart,
+      onProgress: downloadProgress(progressId, size),
+    });
+    await fsp.rename(partial, filePath);
     sendProgress(progressId, 'done', 1);
     track('file_downloaded', { gameId: String(name || '').slice(0, 64) });
     shell.showItemInFolder(filePath);
@@ -954,7 +1081,18 @@ ipcMain.handle('updater:install', () => {
   autoUpdater.quitAndInstall();
 });
 
-app.whenReady().then(() => {
+// Two launchers would write the same install records and clear each other's downloads.
+if (!app.requestSingleInstanceLock()) {
+  app.exit(0);
+}
+app.on('second-instance', () => {
+  if (!win || win.isDestroyed()) return;
+  if (win.isMinimized()) win.restore();
+  win.focus();
+});
+
+app.whenReady().then(async () => {
+  await installer.recover(gamesDir());
   createWindow();
   track('launcher_started');
   if (app.isPackaged) {

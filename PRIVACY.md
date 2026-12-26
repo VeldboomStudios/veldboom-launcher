@@ -32,6 +32,7 @@ All of this lives under `%APPDATA%/veldboom-launcher/` and never leaves your mac
 | Installed games, versions, install paths | `installed.json` | So the launcher knows what is installed and when to offer updates |
 | Playtime and last-played timestamp | `installed.json` | Shown to you in the launcher. Never transmitted |
 | Downloaded game files | `games/` | The games themselves |
+| Last loaded catalog, release details and download counts | `catalog-cache.json` | Lets you play installed games offline. Holds nothing about you |
 | Usage-stats preference and random install ID | `telemetry.json` | Remembers your yes/no choice; the ID only exists after you opt in |
 | `veldboom_session.json` | Inside each game folder | Written at launch so the game knows which account is playing and which add-ons are owned. Read by the game on your machine |
 
