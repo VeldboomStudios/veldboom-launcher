@@ -13,6 +13,7 @@ const fs = require('node:fs');
 const fsp = require('node:fs/promises');
 const { spawn } = require('node:child_process');
 const { autoUpdater } = require('electron-updater');
+const { createAccountApi, needsTerms } = require('./account');
 const installer = require('./installer');
 const { countBuildDownloads, countFileDownloads, parseRelease, sha256Of } = require('./releases');
 const { parseFeed } = require('./videos');
@@ -23,6 +24,9 @@ const MANIFEST_URL =
   'https://raw.githubusercontent.com/VeldboomStudios/veldboom-launcher/main/games.json';
 const DEVICE_CODE_URL = 'https://github.com/login/device/code';
 const TOKEN_URL = 'https://github.com/login/oauth/access_token';
+// Set VELDBOOM_ACCOUNT_API to test against another account server.
+const ACCOUNT_API =
+  process.env.VELDBOOM_ACCOUNT_API || 'https://launcher.veldboomstudios.com/api/launcher';
 
 let win = null;
 
@@ -115,50 +119,85 @@ async function flushTelemetry() {
   }
 }
 
-// --- Auth token storage (encrypted at rest via OS keychain / DPAPI) ---
+// --- Who is signed in (encrypted at rest via OS keychain / DPAPI) ---
 //
-// Stored shape is a JSON record so we can keep the grant kind and expiry next to
-// the token. Older builds wrote the bare token string; loadAuth() still reads those.
+// One JSON record: { kind: 'google' | 'github-app', name, login, avatar, session, account }.
+// `session` opens the player's Veldboom account; `account` is the last answer of that server,
+// kept so that a server that is down never stands between a player and a download. With
+// GitHub there is also `token`, for private builds and add-ons.
 
-function saveAuth(record) {
+function saveAuth(auth) {
   if (!safeStorage.isEncryptionAvailable()) {
     throw new Error('Secure storage is not available on this system.');
   }
   fs.mkdirSync(path.dirname(tokenFile()), { recursive: true });
-  fs.writeFileSync(tokenFile(), safeStorage.encryptString(JSON.stringify(record)));
+  fs.writeFileSync(tokenFile(), safeStorage.encryptString(JSON.stringify(auth)));
 }
 
 function loadAuth() {
-  let raw;
+  let auth;
   try {
-    raw = safeStorage.decryptString(fs.readFileSync(tokenFile()));
+    auth = JSON.parse(safeStorage.decryptString(fs.readFileSync(tokenFile())));
   } catch {
-    return null;
+    auth = null; // nobody signed in, or the bare token that the oldest launchers wrote
   }
-  // Legacy format: the file held nothing but the OAuth App token.
-  if (!raw.startsWith('{')) return { token: raw, kind: 'oauth-app', expiresAt: null };
-  try {
-    return JSON.parse(raw);
-  } catch {
-    return null;
-  }
+  // Launchers before the GitHub App stored a token that could write to all of a player's
+  // repositories. It is not used any more, so it should not stay on their computer either.
+  // A GitHub App token with an expiry cannot be renewed without a secret that no desktop app
+  // can keep. See SECURITY.md.
+  const usable =
+    auth &&
+    ['google', 'github-app'].includes(auth.kind) &&
+    !(auth.expiresAt && Date.now() >= auth.expiresAt);
+  if (usable) return auth;
+  clearAuth();
+  return null;
 }
 
-function loadToken() {
-  const auth = loadAuth();
-  if (!auth || !auth.token) return null;
-  // A GitHub App that still has user-to-server expiry switched on hands out 8-hour
-  // tokens. Refreshing one needs the app's client_secret, which a desktop app cannot
-  // hold — so an expired token is dropped and the user signs in again. See SECURITY.md.
-  if (auth.expiresAt && Date.now() >= auth.expiresAt) {
-    clearToken();
-    return null;
-  }
-  return auth.token;
-}
+const loadToken = () => (loadAuth() || {}).token || null;
 
-function clearToken() {
+function clearAuth() {
   fs.rmSync(tokenFile(), { force: true });
+}
+
+const accountApi = createAccountApi({ base: ACCOUNT_API, fetch: (...args) => net.fetch(...args) });
+
+// Players who signed in with an earlier launcher have a GitHub token but no account yet.
+async function openAccount(auth) {
+  if (auth.session) return auth;
+  const profile = auth.login ? {} : await gitHubProfile(auth.token);
+  const { session, account } = await accountApi.signInWithGitHub(auth.token);
+  const next = { ...auth, ...profile, session, account };
+  saveAuth(next);
+  return next;
+}
+
+// Asks the server how the account stands. When it can't be reached, what we knew still counts.
+async function refreshAccount() {
+  let auth = loadAuth();
+  if (!auth) return;
+  try {
+    auth = await openAccount(auth);
+    const { account } = await accountApi.get(auth.session);
+    if ((loadAuth() || {}).session === auth.session) saveAuth({ ...auth, account });
+  } catch (err) {
+    if (err.status === 401) clearAuth();
+  }
+}
+
+async function changeAccount(changes) {
+  const auth = loadAuth();
+  if (!auth) throw new Error('Sign in first.');
+  const { session } = await openAccount(auth);
+  const { account } = await accountApi.update(session, changes);
+  saveAuth({ ...loadAuth(), account });
+}
+
+// Nothing is downloaded before the player has signed in and agreed to the terms.
+function requireAccount() {
+  const auth = loadAuth();
+  if (!auth) throw new Error('Sign in to download.');
+  if (needsTerms(auth.account)) throw new Error('Agree to the terms of service to download.');
 }
 
 // --- GitHub helpers ---
@@ -171,6 +210,10 @@ async function ghFetch(url, extraHeaders = {}) {
   };
   const token = loadToken();
   if (token) headers.Authorization = `Bearer ${token}`;
+  const res = await net.fetch(url, { headers });
+  if (res.status !== 401 || !token) return res;
+  // GitHub refuses even public files to a sign-in that was withdrawn, so ask again without.
+  delete headers.Authorization;
   return net.fetch(url, { headers });
 }
 
@@ -363,122 +406,145 @@ function sendRunning(id, running) {
 
 // --- Auth IPC ---
 
-async function currentUser() {
-  if (!loadToken()) return null;
-  const res = await ghFetch('https://api.github.com/user');
-  if (!res.ok) return null;
+// The signed-in player as the pages show them; null when nobody is.
+function currentUser() {
+  const auth = loadAuth();
+  if (!auth) return null;
+  const { kind, name, login, avatar, account } = auth;
+  return {
+    provider: kind === 'google' ? 'google' : 'github',
+    name: name || login || 'Player',
+    login: login || null,
+    avatar: avatar || null,
+    account: account || null,
+    needsTerms: needsTerms(account),
+  };
+}
+
+async function gitHubProfile(token) {
+  const res = await net.fetch('https://api.github.com/user', {
+    headers: { 'User-Agent': 'VeldboomLauncher', Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) throw new Error('GitHub did not say who you are. Try again.');
   const u = await res.json();
   return { login: u.login, name: u.name || u.login, avatar: u.avatar_url };
 }
 
-// Which GitHub identity the launcher signs in with.
-//
-// Preferred: a GitHub App (`githubAppClientId`). Its user-to-server token reaches only
-// the intersection of "repos the app installation covers" (VeldboomStudios content repos)
-// and "repos this user can read" — so it can never touch the user's own repositories,
-// and permissions come from the app registration rather than a scope string.
-//
-// Fallback: the original OAuth App (`githubClientId`), which needs the `repo` scope —
-// read AND write on every repo the user can see. Kept only so sign-in keeps working
-// until the GitHub App is live; the launcher tells the user which one is in use.
-function authClient(manifest) {
-  if (manifest.githubAppClientId) {
-    return { clientId: manifest.githubAppClientId, kind: 'github-app' };
-  }
-  if (manifest.githubClientId) {
-    return { clientId: manifest.githubClientId, kind: 'oauth-app' };
-  }
-  return null;
-}
-
-ipcMain.handle('auth:start', async () => {
-  const manifest = await getManifest();
-  const client = authClient(manifest);
-  if (!client) throw new Error('Sign-in is not configured yet. Try again later.');
-  const body = { client_id: client.clientId };
-  // GitHub Apps derive access from their registered permissions; sending a scope here
-  // is what produced the over-broad `repo` grant, so only the legacy path sets it.
-  if (client.kind === 'oauth-app') body.scope = 'repo';
-  const res = await net.fetch(DEVICE_CODE_URL, {
-    method: 'POST',
-    headers: {
-      'User-Agent': 'VeldboomLauncher',
-      Accept: 'application/json',
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(body),
+const wait = (ms, signal) =>
+  new Promise((resolve, reject) => {
+    const timer = setTimeout(resolve, ms);
+    const stop = () => {
+      clearTimeout(timer);
+      reject(new Error('Sign-in cancelled.'));
+    };
+    if (signal.aborted) stop();
+    else signal.addEventListener('abort', stop, { once: true });
   });
-  const d = await res.json();
-  if (!d.device_code) throw new Error(d.error_description || 'Could not start sign-in.');
-  shell.openExternal(d.verification_uri);
-  return {
-    userCode: d.user_code,
-    verificationUri: d.verification_uri,
-    deviceCode: d.device_code,
-    interval: d.interval || 5,
-    grant: client.kind,
-  };
-});
 
-ipcMain.handle('auth:poll', async (_e, { deviceCode, interval }) => {
-  const manifest = await getManifest();
-  const client = authClient(manifest);
-  if (!client) throw new Error('Sign-in is not configured yet. Try again later.');
-  const clientId = client.clientId;
-  const deadline = Date.now() + 15 * 60 * 1000;
-  let waitMs = Math.max(interval || 5, 5) * 1000;
-  while (Date.now() < deadline) {
-    await new Promise((r) => setTimeout(r, waitMs));
-    const res = await net.fetch(TOKEN_URL, {
+const postGitHub = (url, body) =>
+  net
+    .fetch(url, {
       method: 'POST',
       headers: {
         'User-Agent': 'VeldboomLauncher',
         Accept: 'application/json',
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({
-        client_id: clientId,
-        device_code: deviceCode,
-        grant_type: 'urn:ietf:params:oauth:grant-type:device_code',
-      }),
+      body: JSON.stringify(body),
+    })
+    .then((res) => res.json());
+
+// GitHub's device flow: the player types a short code on github.com. The GitHub App's token
+// only reaches Veldboom repositories that this player can already read, never their own.
+async function signInWithGitHub(signal) {
+  const clientId = (await getManifest()).githubAppClientId;
+  if (!clientId) throw new Error('Signing in with GitHub is not available right now.');
+  const d = await postGitHub(DEVICE_CODE_URL, { client_id: clientId });
+  if (!d.device_code) throw new Error(d.error_description || 'Could not start sign-in.');
+  if (win && !win.isDestroyed()) win.webContents.send('auth:code', d.user_code);
+  shell.openExternal(d.verification_uri);
+
+  const deadline = Date.now() + 15 * 60 * 1000;
+  let waitMs = Math.max(d.interval || 5, 5) * 1000;
+  while (Date.now() < deadline) {
+    await wait(waitMs, signal);
+    const t = await postGitHub(TOKEN_URL, {
+      client_id: clientId,
+      device_code: d.device_code,
+      grant_type: 'urn:ietf:params:oauth:grant-type:device_code',
     });
-    const d = await res.json();
-    if (d.access_token) {
-      // `expires_in` only comes back when the GitHub App still has user-to-server token
-      // expiry enabled. We record it so an expired token is dropped cleanly instead of
-      // failing every API call 8 hours later — but the fix is to opt out of expiry
-      // (see README), because refreshing needs a client_secret we cannot ship.
-      saveAuth({
-        token: d.access_token,
-        kind: client.kind,
-        expiresAt: d.expires_in ? Date.now() + Number(d.expires_in) * 1000 : null,
+    if (t.access_token) {
+      await openAccount({
+        kind: 'github-app',
+        token: t.access_token,
+        // Only there while the app still has token expiry switched on (see README).
+        expiresAt: t.expires_in ? Date.now() + Number(t.expires_in) * 1000 : null,
       });
-      clearReleaseCache();
-      return currentUser();
+      return;
     }
-    if (d.error === 'authorization_pending') continue;
-    if (d.error === 'slow_down') {
-      waitMs += 5000;
-      continue;
+    if (t.error === 'slow_down') waitMs += 5000;
+    else if (t.error !== 'authorization_pending') {
+      throw new Error(t.error_description || t.error || 'Sign-in failed.');
     }
-    throw new Error(d.error_description || d.error || 'Sign-in failed.');
   }
-  throw new Error('Sign-in timed out — try again.');
+  throw new Error('Signing in took too long. Try again.');
+}
+
+async function signInWithGoogle(signal) {
+  const { session, name, account } = await accountApi.signInWithGoogle({
+    openExternal: (url) => shell.openExternal(url),
+    signal,
+  });
+  saveAuth({ kind: 'google', name, session, account });
+}
+
+let signingIn = null; // AbortController of the sign-in in progress
+
+ipcMain.handle('auth:signIn', async (_e, provider) => {
+  if (signingIn) signingIn.abort();
+  const attempt = new AbortController();
+  signingIn = attempt;
+  try {
+    await (provider === 'google' ? signInWithGoogle : signInWithGitHub)(attempt.signal);
+    clearReleaseCache();
+    return currentUser();
+  } finally {
+    if (signingIn === attempt) signingIn = null;
+  }
 });
 
-ipcMain.handle('auth:status', () => currentUser());
+ipcMain.handle('auth:cancel', () => {
+  if (signingIn) signingIn.abort();
+});
+
+ipcMain.handle('auth:status', async (_e, { refresh = false } = {}) => {
+  if (refresh) await refreshAccount();
+  return currentUser();
+});
 
 ipcMain.handle('auth:logout', () => {
-  clearToken();
+  const auth = loadAuth();
+  if (auth && auth.session) accountApi.signOut(auth.session).catch(() => {});
+  clearAuth();
   clearReleaseCache();
   return true;
 });
 
+ipcMain.handle('account:acceptTerms', async (_e, version) => {
+  await changeAccount({ acceptTerms: String(version) });
+  return currentUser();
+});
+
+// `wording` is the exact question the player answered, kept as proof of what they agreed to.
+ipcMain.handle('account:setNews', async (_e, { on, email, wording }) => {
+  await changeAccount({ news: on === true, email: email || undefined, wording });
+  return currentUser();
+});
+
 // --- Privacy / transparency IPC ---
 //
-// Everything the launcher knows about a user lives on their own machine; there is no
-// Veldboom server and no analytics. These handlers let the app show that honestly and
-// let the user erase it (GDPR art. 15 access / art. 17 erasure, exercised locally).
+// Shows what is stored about the player, here and on our server, and lets them erase it
+// (GDPR art. 15 access / art. 17 erasure).
 
 function dirSize(dir) {
   let total = 0;
@@ -506,63 +572,11 @@ function dirSize(dir) {
   return total;
 }
 
-// What signing in actually grants, in the user's words. Shown before they sign in.
-function grantInfo(kind) {
-  if (kind === 'github-app') {
-    return {
-      grant: 'github-app',
-      title: 'Veldboom Launcher (GitHub App)',
-      grants: [
-        'Read your GitHub username, display name and avatar.',
-        'Read releases and download files from Veldboom Studios repositories you already have access to.',
-      ],
-      cannot: [
-        'It cannot read, write or delete any of your own repositories.',
-        'It cannot post, comment or act as you anywhere on GitHub.',
-      ],
-      warning: null,
-    };
-  }
-  return {
-    grant: 'oauth-app',
-    title: 'Veldboom Launcher (legacy OAuth App)',
-    grants: [
-      'Read your GitHub username, display name and avatar.',
-      'Read releases and download files from Veldboom Studios repositories you have access to.',
-    ],
-    cannot: [],
-    warning:
-      'This legacy sign-in asks GitHub for the "repo" scope, which grants read AND write access to every repository your account can see — far more than the launcher needs. Only sign in if you accept that.',
-  };
-}
-
-ipcMain.handle('privacy:grant', async () => {
-  try {
-    const manifest = await getManifest();
-    const client = authClient(manifest);
-    return grantInfo(client ? client.kind : 'github-app');
-  } catch {
-    // Offline: describe the intended grant rather than blocking the dialog.
-    return grantInfo('github-app');
-  }
-});
-
 ipcMain.handle('privacy:summary', async () => {
   const installed = readInstalled();
-  // loadToken() first: it prunes an expired token, so loadAuth() below cannot report
-  // "signed in" for a grant that every other call site already treats as gone.
-  const hasToken = !!loadToken();
-  const auth = hasToken ? loadAuth() : null;
-  let account = null;
-  try {
-    account = await currentUser();
-  } catch {
-    // offline — the local record below still tells the truth
-  }
+  await refreshAccount();
   return {
-    signedIn: !!auth,
-    grant: auth ? auth.kind : null,
-    account: account ? { login: account.login, name: account.name } : null,
+    user: currentUser(),
     storedLocally: {
       tokenFile: fs.existsSync(tokenFile()) ? tokenFile() : null,
       installedFile: fs.existsSync(installedFile()) ? installedFile() : null,
@@ -574,12 +588,12 @@ ipcMain.handle('privacy:summary', async () => {
     thirdParties: [
       {
         name: 'GitHub, Inc.',
-        why: 'Hosts the catalog, the game and file downloads, and the sign-in. Receives your IP address, and your GitHub identity once you sign in.',
+        why: 'Hosts the catalog and the game and file downloads, and receives your IP address. If you sign in with GitHub, it knows that you use the launcher.',
         policy: 'https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement',
       },
       {
-        name: 'Google (YouTube)',
-        why: 'Only if you open the Videos page, or a project or product with videos. Receives your IP address, and can store data for the video player on this computer once you play a video.',
+        name: 'Google',
+        why: 'If you sign in with Google, it knows that you use the launcher. YouTube: only if you open the Videos page, or a project or product with videos. Receives your IP address, and can store data for the video player on this computer once you play a video.',
         policy: 'https://policies.google.com/privacy',
       },
     ],
@@ -587,13 +601,25 @@ ipcMain.handle('privacy:summary', async () => {
   };
 });
 
-// Erasure: drop the token, the install records and every installed game (which also
+// Erasure: drop the account and sign-in, the install records and every installed game (which also
 // removes the veldboom_session.json written next to each game at launch).
 ipcMain.handle('privacy:deleteData', async () => {
   const removed = [];
-  if (fs.existsSync(tokenFile())) {
-    clearToken();
-    removed.push('Sign-in token');
+  const auth = loadAuth();
+  let accountLeft = false;
+  if (auth && auth.session) {
+    try {
+      await accountApi.remove(auth.session);
+      removed.push('Veldboom account');
+    } catch (err) {
+      // Already gone counts as deleted; anything else is for the player to know.
+      accountLeft = err.status !== 401;
+    }
+  }
+  // Without the sign-in nobody could try again, so it stays until the account is gone.
+  if (auth && !accountLeft) {
+    clearAuth();
+    removed.push('Sign-in');
   }
   clearReleaseCache();
   // Which updates were read, and whatever the YouTube player stored.
@@ -611,7 +637,7 @@ ipcMain.handle('privacy:deleteData', async () => {
     await fsp.rm(telemetryFile(), { force: true });
     removed.push('Usage-statistics ID and preference');
   }
-  return { removed };
+  return { removed, accountLeft };
 });
 
 // --- Games IPC ---
@@ -664,6 +690,7 @@ async function catalogGame(id) {
 }
 
 ipcMain.handle('games:install', async (_e, id) => {
+  requireAccount();
   const game = await catalogGame(id);
   if (runningGames.has(id)) throw new Error('Close the game before updating it.');
   if (installing.has(id)) throw new Error('This game is already being installed.');
@@ -719,8 +746,7 @@ ipcMain.handle('games:install', async (_e, id) => {
 // every launch. Written next to the game files AND passed as -VeldboomSession=<path>
 // (UE reads it via FParse; other engines can just read veldboom_session.json).
 async function writeSessionManifest(id, inst) {
-  let player = null;
-  try { player = await currentUser(); } catch {}
+  const player = currentUser();
   const ownedDlc = [];
   try {
     const manifest = await getManifest();
@@ -737,7 +763,8 @@ async function writeSessionManifest(id, inst) {
     if (!ownedDlc.includes(k)) ownedDlc.push(k);
   }
   const session = {
-    player: player ? { login: player.login, name: player.name } : null,
+    // Only GitHub players have a username; games always get something to show.
+    player: player ? { login: player.login || player.name, name: player.name } : null,
     dlc: ownedDlc,
     installedDlc: inst.dlc || {},
     issuedAt: new Date().toISOString(),
@@ -886,14 +913,16 @@ ipcMain.handle('dlc:list', async (_e, gameId) => {
 ipcMain.handle('dlc:buy', async (_e, { buyUrl }) => {
   if (!/^https?:\/\//.test(buyUrl || '')) throw new Error('This DLC has no store link yet.');
   // Attach the GitHub login so the payment webhook knows which account to unlock.
-  const u = await currentUser();
+  const u = currentUser();
+  if (!u || !u.login) throw new Error('Sign in with GitHub to buy add-ons.');
   const url = new URL(buyUrl);
-  if (u) url.searchParams.set('client_reference_id', u.login);
+  url.searchParams.set('client_reference_id', u.login);
   shell.openExternal(url.toString());
   return true;
 });
 
 ipcMain.handle('dlc:install', async (_e, { gameId, dlcId }) => {
+  requireAccount();
   const game = await catalogGame(gameId);
   const dlc = (game.dlc || []).find((d) => d.id === dlcId);
   if (!dlc) throw new Error('Unknown add-on.');
@@ -975,6 +1004,7 @@ ipcMain.handle('files:list', async (_e, { force = false } = {}) => {
 });
 
 ipcMain.handle('files:download', async (_e, { url, name, size, sha256, progressId }) => {
+  requireAccount();
   const { canceled, filePath } = await dialog.showSaveDialog(win, {
     defaultPath: path.join(app.getPath('downloads'), name),
   });

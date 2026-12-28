@@ -77,11 +77,17 @@ git push && git push --tags
 
 GitHub Actions builds `VeldboomLauncher-Setup.exe` and attaches it to the release. Installed launchers pick it up automatically on next start.
 
-## Sign-in & gated files
+## Accounts, terms and emails
 
-The launcher has "Sign in with GitHub" (OAuth device flow — no passwords, no server). Signed-in users can access **gated files**: release assets from **private** repos listed in the `files` section of `games.json`.
+Players sign in with **Google** or **GitHub** and agree to [`TERMS.md`](TERMS.md) before their first download. They can also ask for emails about updates. Playing installed games needs none of this, and an account server that is down doesn't stop players who agreed before.
 
-Access control = GitHub repo permissions:
+- The account server is in `VeldboomStudios/dream-academy`, and its setup is in `LAUNCHER-ACCOUNTS.md` there. The launcher reaches it at the address in `ACCOUNT_API` (`src/main.js`).
+- **Changing the terms**: edit `TERMS.md`, including its version, and set the same version as `TERMS_VERSION` in the server's `src/lib/launcher/accounts.ts`. Every player is then asked to agree again.
+- The public release repositories stay open to anyone with a direct link. See [SECURITY.md](SECURITY.md).
+
+### Files for specific people
+
+Release assets from **private** repos can be offered to people you choose. They sign in with GitHub, because access control = GitHub repo permissions:
 
 1. Create a private repo, e.g. `VeldboomStudios/beta-builds` and publish releases with assets on it.
 2. Add it to `games.json` under `"files"`:
@@ -90,59 +96,30 @@ Access control = GitHub repo permissions:
    ```
 3. Grant someone access: `gh api -X PUT repos/VeldboomStudios/beta-builds/collaborators/<their-github-username> -f permission=pull`
    (or repo Settings → Collaborators → Add people). Revoke = remove collaborator.
+4. Install the GitHub App (below) on the repo.
 
 Users without access see the item locked; users with access get download buttons in the launcher's **Files** tab.
 
-Tokens are stored encrypted on the user's machine (Windows DPAPI via Electron safeStorage).
+### The GitHub App
 
-### Sign-in setup (GitHub App)
+Signing in with GitHub uses a **GitHub App** (device flow), whose token can only read Veldboom repos the user already has access to. Its Client ID is `githubAppClientId` in `games.json`. In [its settings](https://github.com/settings/apps):
 
-The launcher signs in with a **GitHub App**, whose token can only read Veldboom repos the
-user already has access to — it can never touch the user's own repositories. Set it up
-once:
+- **Permissions → Repository → Contents: Read-only.** Nothing else. (Do *not* grant `Administration`, see [SECURITY.md](SECURITY.md).)
+- **Enable Device Flow** is on.
+- **Optional Features → User-to-server token expiration** is opted out. Renewing an expiring token needs the app's client secret, which a desktop app cannot ship.
+- It is installed on the `VeldboomStudios` account, with the content repos and any DLC repos.
 
-1. **Create the app** — <https://github.com/settings/apps/new> (Settings → Developer settings
-   → GitHub Apps → **New GitHub App**). Note `VeldboomStudios` is a **personal account, not
-   an organisation**, so this lives under your own settings — the `/organizations/…` URL 404s.
-   - Homepage URL: the repo URL is fine. Leave the webhook **inactive**.
-   - **Permissions → Repository → Contents: Read-only.** Nothing else.
-     (Do *not* grant `Administration` — see [SECURITY.md](SECURITY.md) §4.)
-   - **Where can this app be installed?** Only on this account.
-2. **Enable the device flow** — in the app's settings, tick **Enable Device Flow**.
-   The launcher has no browser redirect, so this is required.
-3. **Turn off token expiry** — app settings → **Optional Features** →
-   **User-to-server token expiration** → **Opt-out**. This is not optional for us:
-   refreshing an expiring token needs the app's client secret, which a desktop app
-   cannot ship. Leave it on and users get signed out every 8 hours.
-4. **Install the app** on the `VeldboomStudios` account and grant it the content repos —
-   the game repos, `veldboom-tower-files`, and any future DLC repos.
-5. **Publish the Client ID** — copy the app's Client ID (starts `Iv23...`) into
-   `games.json`:
-   ```json
-   { "githubAppClientId": "Iv23liXXXXXXXXXXXX" }
-   ```
-   Push `games.json` to `main`. Launchers pick it up on next start — no launcher release
-   needed.
-
-Until step 5 is done, `githubAppClientId` stays `""` and the launcher falls back to the
-**legacy OAuth App** in `githubClientId`, which needs the `repo` scope (read *and write*
-on every repo the user can see). The sign-in screen warns the user when that fallback is
-active. Once the GitHub App is live, everyone signs in again once, and the old OAuth App
-can be deleted along with the `githubClientId` field.
-
-Access control is unchanged either way: a user reaches a gated repo only if they are a
-collaborator on it. One behaviour does change — pending invitations are no longer
-auto-accepted, so buyers accept the invite from GitHub's email or notifications. See
-[SECURITY.md](SECURITY.md) §4.
+`githubClientId` in `games.json` belongs to the old OAuth App, which only launchers before the GitHub App use. Current launchers ignore it and delete its sign-ins.
 
 ## Privacy & security
 
-- [`PRIVACY.md`](PRIVACY.md) — what is stored (all of it local), what reaches GitHub and
+- [`TERMS.md`](TERMS.md) — what players agree to before their first download.
+- [`PRIVACY.md`](PRIVACY.md) — what is stored, what reaches us, GitHub and
   Google, and what is never collected. Surfaced in-app under **Privacy & data**, which
   also has a working **Delete my data** button.
 - [`SECURITY.md`](SECURITY.md) — reporting vulnerabilities and the known limitations.
 
-Both are linked from inside the launcher, so keep them on `main`.
+All three are linked from inside the launcher, so keep them on `main`.
 
 ## Website download link
 

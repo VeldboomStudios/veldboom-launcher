@@ -12,12 +12,14 @@ contextBridge.exposeInMainWorld('launcher', {
   listHub: (opts) => ipcRenderer.invoke('hub:list', opts),
   listVideos: (opts) => ipcRenderer.invoke('videos:list', opts),
 
-  authStart: () => ipcRenderer.invoke('auth:start'),
-  authPoll: (data) => ipcRenderer.invoke('auth:poll', data),
-  authStatus: () => ipcRenderer.invoke('auth:status'),
+  signIn: (provider) => ipcRenderer.invoke('auth:signIn', provider),
+  signInCancel: () => ipcRenderer.invoke('auth:cancel'),
+  onSignInCode: (cb) => ipcRenderer.on('auth:code', (_e, code) => cb(code)),
+  authStatus: (opts) => ipcRenderer.invoke('auth:status', opts),
   authLogout: () => ipcRenderer.invoke('auth:logout'),
+  acceptTerms: (version) => ipcRenderer.invoke('account:acceptTerms', version),
+  setNews: (data) => ipcRenderer.invoke('account:setNews', data),
 
-  privacyGrant: () => ipcRenderer.invoke('privacy:grant'),
   privacySummary: () => ipcRenderer.invoke('privacy:summary'),
   privacyDeleteData: () => ipcRenderer.invoke('privacy:deleteData'),
 

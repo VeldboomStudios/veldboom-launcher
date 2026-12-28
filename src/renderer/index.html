@@ -24,7 +24,7 @@
       </nav>
       <div class="sidebar-footer">
         <div id="user-box" class="user-box">
-          <button id="signin-btn" class="btn btn-ghost btn-block">Sign in with GitHub</button>
+          <button id="signin-btn" class="btn btn-ghost btn-block">Sign in</button>
         </div>
         <div id="social-links" class="social-links"></div>
         <div class="sidebar-links">
@@ -175,35 +175,51 @@
     <div class="detail-card login-card">
       <button id="login-close" class="detail-close" aria-label="Close">&times;</button>
 
-      <div class="detail-body" id="login-consent">
-        <h2>Sign in with GitHub</h2>
-        <p class="login-hint">Before you continue, here is exactly what this gives the launcher.</p>
-        <div id="consent-warning" class="consent-warning hidden"></div>
-        <div class="consent-block">
-          <h3 class="consent-heading consent-yes">It will be able to</h3>
-          <ul id="consent-grants" class="consent-list"></ul>
-        </div>
-        <div class="consent-block" id="consent-cannot-block">
-          <h3 class="consent-heading consent-no">It will not be able to</h3>
-          <ul id="consent-cannot" class="consent-list"></ul>
-        </div>
-        <p class="login-hint consent-footnote">
-          Your sign-in stays on this computer, encrypted by Windows. Veldboom Studios runs no
-          server and receives nothing about you.
-          <button class="link-btn" id="consent-privacy-link">Read the privacy policy</button>
-        </p>
+      <div class="detail-body" id="login-choose">
+        <h2>Sign in to download</h2>
+        <p class="login-hint">It's free. Games you already installed play without it.</p>
+        <button id="login-google" class="btn btn-google login-choice"><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>Continue with Google</button>
+        <p class="login-note">We receive your name and email address. You only get emails if you ask for them.</p>
+        <button id="login-github" class="btn btn-ghost login-choice">Continue with GitHub</button>
+        <p class="login-note">We receive your username. The launcher can't see or change your own repositories.</p>
+        <button class="link-btn" data-open="privacy">Privacy policy</button>
+      </div>
+
+      <div class="detail-body hidden" id="login-wait">
+        <h2>Finish in your browser</h2>
+        <p id="login-wait-text" class="login-hint"></p>
+        <div id="login-code" class="login-code hidden"></div>
+        <p id="login-status" class="login-status" role="status"></p>
         <div class="detail-actions">
-          <button id="consent-continue" class="btn btn-primary">Continue to GitHub</button>
-          <button id="consent-cancel" class="btn btn-ghost">Cancel</button>
+          <button id="login-retry" class="btn btn-ghost hidden">Try again</button>
         </div>
       </div>
 
-      <div class="detail-body hidden" id="login-code-step">
-        <h2>Sign in with GitHub</h2>
-        <p class="login-hint">A browser window has opened. Enter this code there to sign in:</p>
-        <div id="login-code" class="login-code">····-····</div>
-        <p id="login-status" class="login-status">Waiting for you to approve in the browser…</p>
-      </div>
+      <form class="detail-body hidden" id="login-terms">
+        <h2 id="terms-title"></h2>
+        <p id="terms-intro" class="login-hint"></p>
+        <div class="choice">
+          <input type="checkbox" id="terms-agree" />
+          <div>
+            <label for="terms-agree">I agree to the terms of service</label>
+            <button type="button" class="link-btn" data-open="terms">Read the terms</button>
+          </div>
+        </div>
+        <div class="choice" id="news-choice">
+          <input type="checkbox" id="news-agree" />
+          <div>
+            <label for="news-agree" id="news-question"></label>
+            <p id="news-hint" class="choice-hint"></p>
+            <input type="email" id="news-email" class="hidden" placeholder="Your email address" aria-label="Your email address" />
+          </div>
+        </div>
+        <p id="terms-status" class="login-status hidden" role="status"></p>
+        <div class="detail-actions">
+          <button id="terms-continue" class="btn btn-primary" disabled>Agree and continue</button>
+          <button type="button" id="terms-later" class="btn btn-ghost">Not now</button>
+        </div>
+        <button type="button" class="link-btn" data-open="privacy">Privacy policy</button>
+      </form>
     </div>
   </div>
 
@@ -213,13 +229,13 @@
       <div class="detail-body">
         <h2>Privacy &amp; your data</h2>
         <p class="login-hint">
-          Usage statistics are off unless you switch them on, and everything else below is
-          stored on this computer only.
+          What we know about you, where it is kept, and how to change or delete it.
         </p>
         <div id="privacy-body" class="privacy-body">Loading…</div>
         <div class="detail-actions">
-          <button id="privacy-policy-btn" class="btn btn-ghost">Privacy policy</button>
-          <button id="privacy-security-btn" class="btn btn-ghost">Security</button>
+          <button class="btn btn-ghost" data-open="privacy">Privacy policy</button>
+          <button class="btn btn-ghost" data-open="terms">Terms</button>
+          <button class="btn btn-ghost" data-open="security">Security</button>
           <button id="privacy-delete-btn" class="btn btn-danger">Delete my data</button>
         </div>
         <p id="privacy-delete-status" class="login-status hidden"></p>
@@ -234,7 +250,7 @@
         <p class="login-hint">
           With your permission the launcher shares anonymous usage statistics: which games are
           installed, launched and how long they run, plus the launcher version and your country.
-          It uses a random ID &mdash; never your name, GitHub account, IP address or files. You can
+          It uses a random ID &mdash; never your name, account, IP address or files. You can
           change your mind any time under Privacy &amp; data, and revoking deletes the ID.
         </p>
         <div class="detail-actions">
@@ -267,6 +283,7 @@
   </div>
 
   <script src="app.js"></script>
+  <script src="account.js"></script>
   <script src="hub.js"></script>
   <script src="videos.js"></script>
   <script type="module" src="viewer.js"></script>

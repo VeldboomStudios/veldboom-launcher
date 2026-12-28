@@ -12,6 +12,8 @@ const SHIPPED = ['src', 'games.json', 'package.json'];
 const KEYS = {
   'OpenAI, Anthropic or Stripe key': /\b[sr]k[-_](?:proj|svcacct|ant|live|test)[-_][\w-]{16,}|\bsk-[A-Za-z0-9]{32,}/,
   'Google key': /\bAIza[\w-]{35}/,
+  'Google client secret': /\bGOCSPX-[\w-]{20,}/,
+  'Brevo key': /\bxkeysib-[\w-]{20,}/,
   'GitHub token': /\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_\w{30,})/,
   'AWS key': /\bAKIA[0-9A-Z]{16}\b/,
   'Slack token': /\bxox[abprs]-[\w-]{10,}/,
@@ -42,6 +44,8 @@ test('the check recognises keys', () => {
   for (const text of [
     `sk-${'proj'}-${fake}`,
     `AI${'za'}${fake.slice(0, 35)}`,
+    `GOC${'SPX'}-${fake.slice(0, 28)}`,
+    `xkey${'sib'}-${fake}`,
     `gh${'p'}_${fake.slice(0, 36)}`,
     `-----${'BEGIN'} RSA PRIVATE KEY-----`,
     `postgres${'://'}user:${fake}@host/db`,

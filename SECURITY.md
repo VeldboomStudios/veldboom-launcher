@@ -14,8 +14,14 @@ a few working days.
 - `open:external` only hands `http(s)` addresses to the shell.
 - The only outside page inside the window is YouTube's player (`frame-src` in the CSP). It
   has no access to the launcher, and links in it open in the browser.
-- The sign-in token is encrypted at rest with Windows DPAPI via Electron `safeStorage`.
-- There is no telemetry, no analytics and no Veldboom-operated server.
+- The sign-in is encrypted at rest with Windows DPAPI via Electron `safeStorage`.
+- Signing in with Google happens in the player's own browser. The result comes back to
+  `127.0.0.1` with a code that works once, and only together with a secret that never leaves
+  the launcher (PKCE).
+- The account server is part of the public `VeldboomStudios/dream-academy` repository
+  (`src/app/api/launcher`). It stores only hashes of the keys that launchers use to reach it, and
+  asks GitHub whether a GitHub sign-in was really made for this launcher. The same server
+  receives optional usage statistics and feedback. See [PRIVACY.md](PRIVACY.md).
 
 ## Known limitations
 
@@ -26,30 +32,11 @@ Windows SmartScreen warns on first run ("Windows protected your PC" → **More i
 the launcher from the official releases page**:
 <https://github.com/VeldboomStudios/veldboom-launcher/releases>
 
-### 2. The legacy OAuth App grant is over-broad — being replaced
+### 2. Signing in is a rule of the launcher, not a lock on the files
 
-**Status: mitigation in progress.**
-
-The launcher's original sign-in is a GitHub **OAuth App** requesting the `repo` scope.
-GitHub has no read-only private-repo scope for OAuth Apps, so `repo` was the only way to
-read release assets from private repos — but it grants **read and write access to every
-repository the signed-in user can see**. The launcher only ever reads releases, yet the
-token it holds could do far more if it were ever extracted from a user's machine.
-
-**The fix**, implemented in `src/main.js`, is a **GitHub App** instead. A GitHub App
-user-to-server token can only reach the intersection of:
-
-- repositories the app installation covers (Veldboom Studios content repos only), and
-- repositories the signed-in user already has access to,
-
-limited further by the app's registered permissions (**Contents: read-only**). Such a
-token **cannot touch the user's own repositories at all**.
-
-The launcher prefers the GitHub App whenever `githubAppClientId` is set in `games.json`,
-and falls back to the legacy OAuth App only while that field is empty. The sign-in screen
-states plainly which grant is in use and warns on the legacy path.
-
-**To complete the migration, see "Sign-in setup" in [README.md](README.md).**
+The launcher asks for an account and agreement to the terms before it downloads anything. The
+public release repositories on GitHub stay open, so someone with a direct link can still get a
+file without the launcher. Anything that has to stay private belongs in a private repository.
 
 ### 3. GitHub App user tokens must not expire
 
