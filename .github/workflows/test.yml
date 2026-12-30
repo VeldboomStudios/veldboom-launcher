@@ -24,3 +24,25 @@ jobs:
 
       - name: Run tests
         run: npm test
+
+      - name: Build installer without publishing
+        run: npx electron-builder --win --publish never
+
+      - name: Install it and start the launcher
+        shell: pwsh
+        run: |
+          Get-ChildItem dist -File | Select-Object Name, Length | Format-Table
+          Get-Content dist/latest.yml
+          $p = Start-Process dist/VeldboomLauncher-Setup.exe -ArgumentList '/S', "/D=C:\vl" -PassThru
+          if (-not $p.WaitForExit(120000)) { throw 'installer hangs' }
+          "installer exit $($p.ExitCode)"
+          $exe = 'C:\vl\Veldboom Launcher.exe'
+          (Get-Item $exe).VersionInfo | Select-Object ProductVersion, FileVersion | Format-List
+          $env:VELDBOOM_ACCOUNT_API = 'http://127.0.0.1:9/x'
+          Start-Process $exe -ArgumentList '--remote-debugging-port=9333'
+          Start-Sleep 12
+          $pages = Invoke-RestMethod http://127.0.0.1:9333/json
+          $pages | Select-Object type, title | Format-Table
+          (Invoke-RestMethod http://127.0.0.1:9333/json/version).'User-Agent'
+          if (-not ($pages | Where-Object title -eq 'Veldboom Launcher')) { throw 'window did not open' }
+          Stop-Process -Name 'Veldboom Launcher' -Force
